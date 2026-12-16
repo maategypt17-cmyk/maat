@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#171614" />
+  <rect x="32" y="32" width="448" height="448" fill="none" stroke="#785A32" stroke-width="3" />
+  <line x1="128" y1="316" x2="384" y2="316" stroke="#785A32" stroke-width="3" />
+  <text x="256" y="254" text-anchor="middle" fill="#F6F2EA" font-family="Georgia, serif" font-size="112" letter-spacing="22">MAAT</text>
+  <text x="256" y="382" text-anchor="middle" fill="#F6F2EA" font-family="serif" font-size="64">ماعت</text>
+</svg>

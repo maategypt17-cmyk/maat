@@ -1,14 +1,13 @@
 # Architectural & Design Decisions
 
-- **Color palette**: Ground `#F6F2EA` (warm limestone), ink `#171614` (basalt), accent `#8A6A3E` (aged bronze), hairline `rgba(23, 22, 20, 0.14)` for WCAG AA contrast across both locales.
-- **Locale routing**: `/ar` is default (`dir="rtl"`) and `/en` is secondary (`dir="ltr"`), with `/` redirecting to `/ar` and `x-default` pointing to `/ar`.
-- **Egyptian working days**: Computed in `Africa/Cairo` skipping Friday and Saturday so promised delivery dates reflect real local courier dispatch.
-- **Shipping & COD fees**: 75 EGP for Cairo and Giza, 110 EGP for other Egyptian governorates, and 35 EGP COD collection fee on cash-on-delivery orders.
-- **Firebase Starter-Tier SDK**: Uses client-side Firebase Modular SDK with hardened starter-tier `firestore.rules` (live products readable, orders PII admin-only, non-PII `order_tracking/{orderNumber}` single-doc lookup, open-create `demands`) per user decision before upgrading to server-side Admin SDK.
-- **Currency switcher**: Header supports `EGP`, `USD`, `SAR`, and `AED` display conversion (`Intl.NumberFormat('ar-EG-u-nu-latn')` / `'en-EG'`) using transparent static reference rates (`1 EGP = 0.02 USD / 0.075 SAR / 0.0734 AED`), while authoritative order ledger totals settle in EGP.
-- **Category structure for collection**: Collections derive from live `products` categories with filters for size, colour, and destination shipping country (`EG_CAIRO`, `EG_OTHER`, `SA`, `AE`, `INTL`).
-- **Admin allowlist**: Single operator email configured via `ADMIN_ALLOWLIST_EMAIL` (defaulting to `maategypt17@gmail.com` if unset in local preview) verified through Firebase Auth email-link and server-side session cookie.
-- **Order tracking privacy**: Public order lookup requires both order ID and customer phone number so unauthenticated visitors cannot enumerate other customers' addresses.
-- **Product specifications & reviews**: Stored as optional structured arrays/fields on `products/{id}` (material, dimensions, boxContents, reviews) without breaking the base schema contract, and omitted cleanly when absent.
-- **Missing integration keys**: Unset `PAYMOB_*` or `BOSTA_*` env vars activate deterministic mock mode with `SKIPPED` status in verification rather than hardcoding credentials.
-- **Font delivery**: Self-hosted `@fontsource/ibm-plex-sans-arabic` and `@fontsource/inter` bundled directly so zero runtime requests go to external font CDNs.
+- **Color palette**: Ground `#F6F2EA` (warm limestone), ink `#171614` (basalt), accent `#785A32` (aged bronze), hairline `rgba(23, 22, 20, 0.14)` for WCAG AA contrast across both locales.
+- **Typography**: Self-hosted `Cormorant Garamond` and `Amiri` display faces paired with `Inter` and `IBM Plex Sans Arabic` body fonts (`@fontsource/*`), zero runtime font CDNs, Latin digits across both locales.
+- **Locale routing**: `/ar` is default (`dir="rtl"`) and `/en` is secondary (`dir="ltr"`), with `/` redirecting to `/ar`, `x-default` pointing to `/ar`, and clean `SUPPORTED_LOCALES_META` structure ready for a third locale.
+- **Markets ordered shortest-shipping-first**: `EG_CAIRO -> EG_OTHER -> AE -> SA -> INTL`, with `Africa/Cairo` Sunday–Thursday working-day calculation and Standard vs Express shipping methods.
+- **Shipping & COD fees**: 75 EGP standard for Cairo and Giza (+80 EGP express), 110 EGP standard for other Egyptian governorates (+95 EGP express), and 35 EGP COD collection fee on Egypt cash-on-delivery orders.
+- **Paymob card checkout visibility**: Card payment controls remain hidden when `PAYMOB_API_KEY`, `PAYMOB_IFRAME_ID`, and `PAYMOB_HMAC_SECRET` are unset so customers never reach a disconnected payment path.
+- **Live EGP FX conversion**: `/api/rates` fetches live EGP FX rates (cached 1h) with graceful fallback parity and explicit source attribution, while authoritative order settlements always record in EGP.
+- **Order tracking privacy**: Customer tracking requires both `orderNumber` and the last 4 digits of the phone number (`order_tracking/{orderNumber}_{phoneLast4}`), preventing unauthenticated enumeration.
+- **Buying agent & USD cap**: Server-side routes (`/api/agent/research`, `/api/agent/purchase`) verify the caller's Firebase ID token (`maategypt17@gmail.com`), rank whitelisted suppliers strictly by shortest shipping time first, enforce a single purchase attempt per request against an editable daily USD cap (default `$200`), stop immediately when reached without queueing, and log every attempt.
+- **Self-learning loop**: Real delivery outcomes (`purchase_outcomes`) update `supplier_rules` and append `before`/`after` records to `rule_changes` with one-click Undo in `/admin`.
+- **Standard Node host compatibility**: Runs on any Node host via `next build` and `next start -p 3000` with zero Firebase App Hosting-only runtime dependencies.

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   isSignInWithEmailLink,
   onAuthStateChanged,
@@ -17,24 +17,46 @@ import {
 } from '@/lib/firebase';
 import {
   adminDeleteProduct,
+  adminGetGuardrails,
+  adminListAgentSpends,
   adminListAllProducts,
   adminListDemands,
   adminListOrders,
+  adminListPurchaseOutcomes,
+  adminListRuleChanges,
+  adminListSupplierRules,
+  adminListSuppliers,
+  adminSaveDailyCapUsd,
   adminSaveProduct,
+  adminSaveSupplier,
   adminUpdateDemandStatus,
   adminUpdateOrderStatus,
+  rankDemandRequests,
 } from '@/lib/store-service';
-import { formatMoney } from '@/lib/currency';
-import { formatFullDate } from '@/lib/delivery';
+import { formatMoney, formatUsd } from '@/lib/currency';
+import { SHORTEST_MARKETS_FIRST, formatFullDate } from '@/lib/delivery';
+import {
+  DEFAULT_DAILY_CAP_USD,
+  computeRemainingDailyCapUsd,
+  getCairoDayKey,
+} from '@/lib/buying-agent';
 import type {
+  AgentCandidate,
+  AgentSpend,
   DemandRequest,
+  DestinationCountry,
+  GuardrailsSettings,
   Order,
   OrderStatus,
   Product,
   ProductVariant,
+  PurchaseOutcome,
+  RuleChange,
+  Supplier,
+  SupplierRule,
 } from '@/types/maat';
 
-type AdminTab = 'products' | 'orders' | 'demands';
+type AdminTab = 'products' | 'orders' | 'demands' | 'agent' | 'learning';
 
 const ORDER_STATUSES: OrderStatus[] = [
   'placed',
@@ -69,6 +91,13 @@ export default function AdminPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [demands, setDemands] = useState<DemandRequest[]>([]);
+  const [guardrails, setGuardrails] = useState<GuardrailsSettings | null>(null);
+  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+  const [spends, setSpends] = useState<AgentSpend[]>([]);
+  const [outcomes, setOutcomes] = useState<PurchaseOutcome[]>([]);
+  const [supplierRules, setSupplierRules] = useState<SupplierRule[]>([]);
+  const [ruleChanges, setRuleChanges] = useState<RuleChange[]>([]);
+
   const [loadingData, setLoadingData] = useState(false);
   const [feedback, setFeedback] = useState('');
 
@@ -102,6 +131,44 @@ export default function AdminPage() {
   const [orderTrackingNumber, setOrderTrackingNumber] = useState('');
   const [orderTrackingUrl, setOrderTrackingUrl] = useState('');
   const [orderNote, setOrderNote] = useState('');
+
+  // Guardrails / Buying Agent state
+  const [capInput, setCapInput] = useState(String(DEFAULT_DAILY_CAP_USD));
+  const [agentItemTitle, setAgentItemTitle] = useState('');
+  const [agentDemandId, setAgentDemandId] = useState('');
+  const [agentDestination, setAgentDestination] =
+    useState<DestinationCountry>('EG_CAIRO');
+  const [agentBudgetUsd, setAgentBudgetUsd] = useState('35');
+  const [agentNotes, setAgentNotes] = useState('');
+  const [agentBusy, setAgentBusy] = useState(false);
+  const [researchSummary, setResearchSummary] = useState('');
+  const [candidates, setCandidates] = useState<AgentCandidate[]>([]);
+  const [selectedSupplierId, setSelectedSupplierId] = useState('');
+  const [purchaseUnitUsd, setPurchaseUnitUsd] = useState('25');
+  const [purchaseShipUsd, setPurchaseShipUsd] = useState('6');
+  const [purchaseShipDays, setPurchaseShipDays] = useState('3');
+  const [purchaseReason, setPurchaseReason] = useState('');
+  const [purchaseOrderRef, setPurchaseOrderRef] = useState('');
+
+  // Supplier creation state
+  const [supName, setSupName] = useState('');
+  const [supCountry, setSupCountry] = useState('Egypt');
+  const [supPhone, setSupPhone] = useState('');
+  const [supLeadDays, setSupLeadDays] = useState('2');
+  const [supReturnDays, setSupReturnDays] = useState('14');
+  const [supTerms, setSupTerms] = useState('Prepaid USD');
+
+  // Learning outcome state
+  const [outcomeSpendId, setOutcomeSpendId] = useState('manual');
+  const [outcomeSupplierId, setOutcomeSupplierId] = useState('');
+  const [outcomeItemTitle, setOutcomeItemTitle] = useState('');
+  const [outcomeArrived, setOutcomeArrived] = useState(true);
+  const [outcomePromisedDays, setOutcomePromisedDays] = useState('3');
+  const [outcomeActualDays, setOutcomeActualDays] = useState('3');
+  const [outcomeQualityOk, setOutcomeQualityOk] = useState(true);
+  const [outcomeComplained, setOutcomeComplained] = useState(false);
+  const [outcomeNotes, setOutcomeNotes] = useState('');
+  const [learningBusy, setLearningBusy] = useState(false);
 
   const isAuthorizedAdmin =
     Boolean(user) &&
@@ -137,14 +204,32 @@ export default function AdminPage() {
     if (!isAuthorizedAdmin) return;
     setLoadingData(true);
     try {
-      const [prods, ords, dems] = await Promise.all([
-        adminListAllProducts(),
-        adminListOrders(),
-        adminListDemands(),
-      ]);
+      const [prods, ords, dems, gr, sups, sp, outs, rules, changes] =
+        await Promise.all([
+          adminListAllProducts(),
+          adminListOrders(),
+          adminListDemands(),
+          adminGetGuardrails(),
+          adminListSuppliers(),
+          adminListAgentSpends(),
+          adminListPurchaseOutcomes(),
+          adminListSupplierRules(),
+          adminListRuleChanges(),
+        ]);
       setProducts(prods);
       setOrders(ords);
       setDemands(dems);
+      setGuardrails(gr);
+      setCapInput(String(gr.dailyCapUsd));
+      setSuppliers(sups);
+      if (sups.length > 0 && !selectedSupplierId) {
+        setSelectedSupplierId(sups[0].id);
+        setOutcomeSupplierId(sups[0].id);
+      }
+      setSpends(sp);
+      setOutcomes(outs);
+      setSupplierRules(rules);
+      setRuleChanges(changes);
     } catch (err) {
       setFeedback(err instanceof Error ? err.message : String(err));
     } finally {
@@ -157,6 +242,18 @@ export default function AdminPage() {
       void refreshData();
     }
   }, [authReady, isAuthorizedAdmin]);
+
+  const rankedDemands = useMemo(() => rankDemandRequests(demands), [demands]);
+  const todayKey = getCairoDayKey();
+  const dailyCapUsd = guardrails?.dailyCapUsd ?? DEFAULT_DAILY_CAP_USD;
+  const capSummary = useMemo(
+    () =>
+      computeRemainingDailyCapUsd(
+        dailyCapUsd,
+        spends.filter((s) => s.dayKey === todayKey),
+      ),
+    [dailyCapUsd, spends, todayKey],
+  );
 
   const handleGoogleSignIn = async () => {
     setAuthError('');
@@ -304,6 +401,194 @@ export default function AdminPage() {
     }
   };
 
+  const authedFetch = async (url: string, body: Record<string, unknown>) => {
+    if (!user) throw new Error('Not signed in');
+    const token = await user.getIdToken();
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(body),
+    });
+    const json = (await res.json()) as Record<string, unknown>;
+    if (!res.ok) {
+      throw new Error(String(json.error ?? `Request failed (${res.status})`));
+    }
+    return json;
+  };
+
+  const handleSaveCap = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFeedback('');
+    try {
+      await adminSaveDailyCapUsd(Number(capInput));
+      setFeedback(`Daily USD cap updated to $${Number(capInput)}`);
+      await refreshData();
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleToggleHalt = async () => {
+    if (!guardrails) return;
+    setFeedback('');
+    try {
+      await adminSaveDailyCapUsd(guardrails.dailyCapUsd, !guardrails.halt);
+      await refreshData();
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleAddSupplier = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFeedback('');
+    try {
+      const id = await adminSaveSupplier({
+        name: supName,
+        country: supCountry,
+        phone: supPhone,
+        whitelisted: true,
+        leadTimeDays: Number(supLeadDays) || 3,
+        returnWindowDays: Number(supReturnDays) || 14,
+        paymentTerms: supTerms,
+      });
+      setFeedback(`Whitelisted supplier ${supName} (${id})`);
+      setSupName('');
+      setSupPhone('');
+      await refreshData();
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleAgentResearch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAgentBusy(true);
+    setFeedback('');
+    try {
+      const data = await authedFetch('/api/agent/research', {
+        itemTitle: agentItemTitle,
+        destinationCountry: agentDestination,
+        budgetUsd: Number(agentBudgetUsd) || 35,
+        notes: agentNotes,
+      });
+      setResearchSummary(String(data.geminiResearchSummary ?? ''));
+      const cands = (data.candidates as AgentCandidate[]) ?? [];
+      setCandidates(cands);
+      const rec = data.recommended as AgentCandidate | null;
+      if (rec) {
+        setSelectedSupplierId(rec.supplierId);
+        setPurchaseUnitUsd(String(rec.unitCostUsd));
+        setPurchaseShipUsd(String(rec.shipCostUsd));
+        setPurchaseShipDays(String(rec.estimatedShippingDays));
+        setPurchaseReason(
+          `Shortest shipping time (${rec.estimatedShippingDays}d) via ${rec.supplierName}`,
+        );
+      }
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : String(err));
+    } finally {
+      setAgentBusy(false);
+    }
+  };
+
+  const handleAgentPurchase = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAgentBusy(true);
+    setFeedback('');
+    try {
+      const data = await authedFetch('/api/agent/purchase', {
+        itemTitle: agentItemTitle,
+        demandId: agentDemandId || undefined,
+        orderNumber: purchaseOrderRef || undefined,
+        supplierId: selectedSupplierId,
+        unitCostUsd: Number(purchaseUnitUsd),
+        shipCostUsd: Number(purchaseShipUsd),
+        estimatedShippingDays: Number(purchaseShipDays),
+        destinationCountry: agentDestination,
+        reason: purchaseReason,
+      });
+      const spend = data.spend as AgentSpend;
+      setFeedback(
+        `Agent purchased "${spend.itemTitle}" from ${spend.supplierName} for ${formatUsd(
+          spend.totalUsd,
+          'en',
+        )}. Remaining cap today: ${formatUsd(Number(data.remainingUsd ?? 0), 'en')}.`,
+      );
+      await refreshData();
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : String(err));
+      await refreshData();
+    } finally {
+      setAgentBusy(false);
+    }
+  };
+
+  const handleRecordOutcome = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLearningBusy(true);
+    setFeedback('');
+    try {
+      const data = await authedFetch('/api/learning/outcome', {
+        spendId: outcomeSpendId,
+        supplierId: outcomeSupplierId,
+        itemTitle: outcomeItemTitle,
+        arrived: outcomeArrived,
+        promisedDays: Number(outcomePromisedDays),
+        actualDays: Number(outcomeActualDays),
+        qualityAcceptable: outcomeQualityOk,
+        customerComplained: outcomeComplained,
+        notes: outcomeNotes,
+      });
+      const chg = data.ruleChange as RuleChange | null;
+      setFeedback(
+        chg
+          ? `Outcome saved & supplier rule updated: ${chg.ruleSummary}`
+          : 'Outcome saved. Supplier rule unchanged.',
+      );
+      setOutcomeItemTitle('');
+      setOutcomeNotes('');
+      await refreshData();
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLearningBusy(false);
+    }
+  };
+
+  const handleEvaluateAll = async () => {
+    setLearningBusy(true);
+    setFeedback('');
+    try {
+      const data = await authedFetch('/api/learning/evaluate', {});
+      setFeedback(
+        `Evaluated ${data.evaluatedSuppliers} suppliers. Rule changes logged: ${data.changesLogged}.`,
+      );
+      await refreshData();
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLearningBusy(false);
+    }
+  };
+
+  const handleUndoRuleChange = async (changeId: string) => {
+    setLearningBusy(true);
+    setFeedback('');
+    try {
+      await authedFetch('/api/learning/undo', { changeId });
+      setFeedback(`Reverted rule change ${changeId}.`);
+      await refreshData();
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLearningBusy(false);
+    }
+  };
+
   if (!authReady) {
     return (
       <div className="min-h-screen flex items-center justify-center px-6">
@@ -394,29 +679,33 @@ export default function AdminPage() {
   return (
     <div className="min-h-screen">
       <header className="border-b border-[rgba(23,22,20,0.14)] px-6 py-4 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-6">
+        <div className="flex flex-wrap items-center gap-6">
           <a href="/ar" className="text-sm tracking-[0.2em]">
             MAAT · CONSOLE
           </a>
-          <nav className="flex items-center gap-4 text-[13px]">
-            {(['products', 'orders', 'demands'] as AdminTab[]).map((tKey) => (
+          <nav className="flex flex-wrap items-center gap-2 text-[13px]">
+            {(
+              ['products', 'orders', 'demands', 'agent', 'learning'] as AdminTab[]
+            ).map((tKey) => (
               <button
                 key={tKey}
                 type="button"
                 onClick={() => setTab(tKey)}
-                className={`py-1.5 px-3 border cursor-pointer capitalize ${
+                className={`min-h-[40px] px-3 border cursor-pointer capitalize ${
                   tab === tKey
                     ? 'border-[#171614] bg-[#171614] text-[#F6F2EA]'
                     : 'border-transparent text-[#5A554C] hover:text-[#171614]'
                 }`}
               >
-                {tKey} (
                 {tKey === 'products'
-                  ? products.length
+                  ? `Products (${products.length})`
                   : tKey === 'orders'
-                    ? orders.length
-                    : demands.length}
-                )
+                    ? `Orders (${orders.length})`
+                    : tKey === 'demands'
+                      ? `Demands (${demands.length})`
+                      : tKey === 'agent'
+                        ? `Buying Agent (${spends.length})`
+                        : `Self-Learning (${ruleChanges.length})`}
               </button>
             ))}
           </nav>
@@ -427,7 +716,7 @@ export default function AdminPage() {
           <button
             type="button"
             onClick={() => signOut(auth)}
-            className="border border-[rgba(23,22,20,0.22)] px-4 h-9 cursor-pointer"
+            className="border border-[rgba(23,22,20,0.22)] px-4 h-10 cursor-pointer"
           >
             Sign out
           </button>
@@ -914,54 +1203,651 @@ export default function AdminPage() {
           </div>
         )}
 
-        {/* DEMANDS TAB */}
+        {/* DEMANDS RANKED TAB */}
         {tab === 'demands' && (
-          <div className="space-y-4">
-            <h2 className="text-[17px] font-normal border-b border-[rgba(23,22,20,0.14)] pb-3">
-              Customer demand requests ({demands.length})
-            </h2>
-            {demands.length === 0 ? (
-              <p className="text-[14px] text-[#5A554C]">
-                No demand requests recorded yet.
-              </p>
-            ) : (
-              <div className="divide-y divide-[rgba(23,22,20,0.14)]">
-                {demands.map((d) => (
-                  <div
-                    key={d.id}
-                    className="py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-[13px]"
-                  >
-                    <div className="space-y-1">
-                      <p className="text-[15px] text-[#171614]">
-                        {d.title} ({d.category})
-                      </p>
-                      <p className="text-[#5A554C]">{d.notes}</p>
-                      <p className="text-[#5A554C] tabular-nums">
-                        {d.destinationCountry} · Budget:{' '}
-                        {formatMoney(d.budgetEgp, 'EGP', 'en')} · Contact:{' '}
-                        {d.contact} · {formatFullDate(d.createdAt, 'en')}
-                      </p>
-                    </div>
-                    <select
-                      value={d.status}
-                      onChange={async (e) => {
-                        await adminUpdateDemandStatus(
-                          d.id,
-                          e.target.value as DemandRequest['status'],
-                        );
-                        await refreshData();
-                      }}
-                      className="h-10 px-3 bg-transparent border border-[rgba(23,22,20,0.22)]"
+          <div className="space-y-10">
+            <section className="space-y-4">
+              <h2 className="text-[17px] font-normal border-b border-[rgba(23,22,20,0.14)] pb-3">
+                Ranked Customer Demand ({rankedDemands.length} unique objects)
+              </h2>
+              {rankedDemands.length === 0 ? (
+                <p className="text-[14px] text-[#5A554C]">
+                  No demand requests recorded yet.
+                </p>
+              ) : (
+                <div className="divide-y divide-[rgba(23,22,20,0.14)]">
+                  {rankedDemands.map((group) => (
+                    <div
+                      key={group.normalizedKey}
+                      className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-[13px]"
                     >
-                      <option value="open">open</option>
-                      <option value="reviewing">reviewing</option>
-                      <option value="sourced">sourced</option>
-                      <option value="closed">closed</option>
-                    </select>
-                  </div>
-                ))}
+                      <div className="space-y-1">
+                        <p className="text-[15px] text-[#171614]">
+                          {group.title}{' '}
+                          <span className="text-[#785A32] font-semibold tabular-nums">
+                            ({group.count} requests)
+                          </span>
+                        </p>
+                        <p className="text-[#5A554C]">
+                          {group.category} · Latest:{' '}
+                          {formatFullDate(group.latestAt, 'en')}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAgentItemTitle(group.title);
+                          setAgentDemandId(group.requests[0]?.id ?? '');
+                          setAgentDestination(
+                            group.requests[0]?.destinationCountry ?? 'EG_CAIRO',
+                          );
+                          setTab('agent');
+                        }}
+                        className="h-10 px-4 border border-[#171614] text-[#171614] cursor-pointer"
+                      >
+                        Send to Buying Agent
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            <section className="space-y-4">
+              <h2 className="text-[17px] font-normal border-b border-[rgba(23,22,20,0.14)] pb-3">
+                Individual Requests ({demands.length})
+              </h2>
+              {demands.length > 0 && (
+                <div className="divide-y divide-[rgba(23,22,20,0.14)]">
+                  {demands.map((d) => (
+                    <div
+                      key={d.id}
+                      className="py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-[13px]"
+                    >
+                      <div className="space-y-1">
+                        <p className="text-[15px] text-[#171614]">
+                          {d.title} ({d.category})
+                        </p>
+                        <p className="text-[#5A554C]">{d.notes}</p>
+                        <p className="text-[#5A554C] tabular-nums">
+                          {d.destinationCountry} · Budget:{' '}
+                          {formatMoney(d.budgetEgp, 'EGP', 'en')} · Contact:{' '}
+                          {d.contact} · {formatFullDate(d.createdAt, 'en')}
+                        </p>
+                      </div>
+                      <select
+                        value={d.status}
+                        onChange={async (e) => {
+                          await adminUpdateDemandStatus(
+                            d.id,
+                            e.target.value as DemandRequest['status'],
+                          );
+                          await refreshData();
+                        }}
+                        className="h-10 px-3 bg-transparent border border-[rgba(23,22,20,0.22)]"
+                      >
+                        <option value="open">open</option>
+                        <option value="reviewing">reviewing</option>
+                        <option value="sourced">sourced</option>
+                        <option value="closed">closed</option>
+                      </select>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          </div>
+        )}
+
+        {/* BUYING AGENT & SPEND LEDGER TAB */}
+        {tab === 'agent' && (
+          <div className="space-y-10">
+            {/* Hard Daily Cap Control */}
+            <section className="border border-[rgba(23,22,20,0.14)] p-6 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h2 className="text-[17px] font-normal">
+                    Hard Daily Spend Cap (USD)
+                  </h2>
+                  <p className="text-[13px] text-[#5A554C] tabular-nums">
+                    Today ({todayKey}): Spent{' '}
+                    {formatUsd(capSummary.spentTodayUsd, 'en')} /{' '}
+                    {formatUsd(capSummary.dailyCapUsd, 'en')} · Remaining{' '}
+                    {formatUsd(capSummary.remainingUsd, 'en')}
+                    {capSummary.capReached ? ' · CAP REACHED (STOPPED)' : ''}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleToggleHalt}
+                  className={`h-10 px-4 border text-[13px] cursor-pointer ${
+                    guardrails?.halt
+                      ? 'border-[#8B2E2E] text-[#8B2E2E]'
+                      : 'border-[rgba(23,22,20,0.22)] text-[#171614]'
+                  }`}
+                >
+                  {guardrails?.halt ? 'Agent HALTED (Resume)' : 'Halt Agent'}
+                </button>
               </div>
-            )}
+
+              <form
+                onSubmit={handleSaveCap}
+                className="flex flex-wrap items-end gap-3 text-[13px]"
+              >
+                <label className="space-y-1">
+                  <span className="text-[#5A554C] block">Daily cap (USD)</span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={100000}
+                    step={1}
+                    value={capInput}
+                    onChange={(e) => setCapInput(e.target.value)}
+                    className="w-40 h-10 px-3 bg-transparent border border-[rgba(23,22,20,0.22)] tabular-nums"
+                  />
+                </label>
+                <button
+                  type="submit"
+                  className="h-10 px-6 bg-[#171614] text-[#F6F2EA] cursor-pointer"
+                >
+                  Update Daily Cap
+                </button>
+              </form>
+            </section>
+
+            {/* Research & Single-Attempt Purchase */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+              <form
+                onSubmit={handleAgentResearch}
+                className="lg:col-span-6 border border-[rgba(23,22,20,0.14)] p-6 space-y-4 text-[13px]"
+              >
+                <h2 className="text-[17px] font-normal border-b border-[rgba(23,22,20,0.14)] pb-3">
+                  1. Research Suppliers (Shortest Shipping First)
+                </h2>
+                <label className="block space-y-1">
+                  <span className="text-[#5A554C]">Item title</span>
+                  <input
+                    required
+                    value={agentItemTitle}
+                    onChange={(e) => setAgentItemTitle(e.target.value)}
+                    placeholder="Carved Limestone Incense Tray"
+                    className="w-full h-10 px-3 bg-transparent border border-[rgba(23,22,20,0.22)]"
+                  />
+                </label>
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="block space-y-1">
+                    <span className="text-[#5A554C]">Destination</span>
+                    <select
+                      value={agentDestination}
+                      onChange={(e) =>
+                        setAgentDestination(e.target.value as DestinationCountry)
+                      }
+                      className="w-full h-10 px-2 bg-transparent border border-[rgba(23,22,20,0.22)]"
+                    >
+                      {SHORTEST_MARKETS_FIRST.map((d) => (
+                        <option key={d} value={d}>
+                          {d}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="block space-y-1">
+                    <span className="text-[#5A554C]">Target budget (USD)</span>
+                    <input
+                      type="number"
+                      min={1}
+                      value={agentBudgetUsd}
+                      onChange={(e) => setAgentBudgetUsd(e.target.value)}
+                      className="w-full h-10 px-3 bg-transparent border border-[rgba(23,22,20,0.22)] tabular-nums"
+                    />
+                  </label>
+                </div>
+                <label className="block space-y-1">
+                  <span className="text-[#5A554C]">Research notes</span>
+                  <input
+                    value={agentNotes}
+                    onChange={(e) => setAgentNotes(e.target.value)}
+                    className="w-full h-10 px-3 bg-transparent border border-[rgba(23,22,20,0.22)]"
+                  />
+                </label>
+                <button
+                  type="submit"
+                  disabled={agentBusy}
+                  className="w-full h-11 bg-[#171614] text-[#F6F2EA] cursor-pointer disabled:opacity-50"
+                >
+                  {agentBusy ? 'Researching...' : 'Research Suppliers'}
+                </button>
+
+                {researchSummary && (
+                  <div className="border-t border-[rgba(23,22,20,0.14)] pt-3 space-y-2">
+                    <p className="text-[#785A32]">{researchSummary}</p>
+                    {candidates.map((c) => (
+                      <div
+                        key={c.supplierId}
+                        className="p-3 border border-[rgba(23,22,20,0.14)] flex justify-between gap-2"
+                      >
+                        <div>
+                          <p className="text-[#171614]">{c.supplierName}</p>
+                          <p className="text-[12px] text-[#5A554C]">
+                            {c.estimatedShippingDays}d shipping · {c.notes}
+                          </p>
+                        </div>
+                        <p className="tabular-nums font-semibold">
+                          {formatUsd(c.totalCostUsd, 'en')}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </form>
+
+              <form
+                onSubmit={handleAgentPurchase}
+                className="lg:col-span-6 border border-[rgba(23,22,20,0.14)] p-6 space-y-4 text-[13px]"
+              >
+                <h2 className="text-[17px] font-normal border-b border-[rgba(23,22,20,0.14)] pb-3">
+                  2. Single-Attempt Supplier Purchase (USD)
+                </h2>
+                <label className="block space-y-1">
+                  <span className="text-[#5A554C]">Whitelisted supplier</span>
+                  <select
+                    required
+                    value={selectedSupplierId}
+                    onChange={(e) => setSelectedSupplierId(e.target.value)}
+                    className="w-full h-10 px-2 bg-transparent border border-[rgba(23,22,20,0.22)]"
+                  >
+                    <option value="">Select supplier...</option>
+                    {suppliers
+                      .filter((s) => s.whitelisted)
+                      .map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name} ({s.country}, {s.leadTimeDays}d)
+                        </option>
+                      ))}
+                  </select>
+                </label>
+
+                <div className="grid grid-cols-3 gap-3">
+                  <label className="space-y-1">
+                    <span className="text-[#5A554C]">Unit (USD)</span>
+                    <input
+                      type="number"
+                      min={0.5}
+                      step="0.01"
+                      required
+                      value={purchaseUnitUsd}
+                      onChange={(e) => setPurchaseUnitUsd(e.target.value)}
+                      className="w-full h-10 px-3 bg-transparent border border-[rgba(23,22,20,0.22)] tabular-nums"
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-[#5A554C]">Ship (USD)</span>
+                    <input
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      required
+                      value={purchaseShipUsd}
+                      onChange={(e) => setPurchaseShipUsd(e.target.value)}
+                      className="w-full h-10 px-3 bg-transparent border border-[rgba(23,22,20,0.22)] tabular-nums"
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-[#5A554C]">Transit days</span>
+                    <input
+                      type="number"
+                      min={1}
+                      required
+                      value={purchaseShipDays}
+                      onChange={(e) => setPurchaseShipDays(e.target.value)}
+                      className="w-full h-10 px-3 bg-transparent border border-[rgba(23,22,20,0.22)] tabular-nums"
+                    />
+                  </label>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="space-y-1">
+                    <span className="text-[#5A554C]">Order ref (optional)</span>
+                    <input
+                      value={purchaseOrderRef}
+                      onChange={(e) => setPurchaseOrderRef(e.target.value)}
+                      placeholder="MAAT-..."
+                      className="w-full h-10 px-3 bg-transparent border border-[rgba(23,22,20,0.22)]"
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-[#5A554C]">Selection reason</span>
+                    <input
+                      value={purchaseReason}
+                      onChange={(e) => setPurchaseReason(e.target.value)}
+                      placeholder="Shortest shipping time"
+                      className="w-full h-10 px-3 bg-transparent border border-[rgba(23,22,20,0.22)]"
+                    />
+                  </label>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={agentBusy || !agentItemTitle || !selectedSupplierId}
+                  className="w-full h-11 bg-[#171614] text-[#F6F2EA] cursor-pointer disabled:opacity-50"
+                >
+                  Execute Single Purchase Attempt
+                </button>
+              </form>
+            </div>
+
+            {/* Whitelisted Suppliers + Spend Ledger */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+              <form
+                onSubmit={handleAddSupplier}
+                className="lg:col-span-5 border border-[rgba(23,22,20,0.14)] p-6 space-y-3 text-[13px]"
+              >
+                <h2 className="text-[16px] font-normal border-b border-[rgba(23,22,20,0.14)] pb-2">
+                  Add Whitelisted Supplier
+                </h2>
+                <input
+                  required
+                  placeholder="Supplier name"
+                  value={supName}
+                  onChange={(e) => setSupName(e.target.value)}
+                  className="w-full h-10 px-3 bg-transparent border border-[rgba(23,22,20,0.22)]"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    required
+                    placeholder="Country"
+                    value={supCountry}
+                    onChange={(e) => setSupCountry(e.target.value)}
+                    className="h-10 px-3 bg-transparent border border-[rgba(23,22,20,0.22)]"
+                  />
+                  <input
+                    placeholder="Phone"
+                    value={supPhone}
+                    onChange={(e) => setSupPhone(e.target.value)}
+                    className="h-10 px-3 bg-transparent border border-[rgba(23,22,20,0.22)]"
+                  />
+                  <input
+                    type="number"
+                    min={1}
+                    placeholder="Lead days"
+                    value={supLeadDays}
+                    onChange={(e) => setSupLeadDays(e.target.value)}
+                    className="h-10 px-3 bg-transparent border border-[rgba(23,22,20,0.22)] tabular-nums"
+                  />
+                  <input
+                    type="number"
+                    min={0}
+                    placeholder="Return days"
+                    value={supReturnDays}
+                    onChange={(e) => setSupReturnDays(e.target.value)}
+                    className="h-10 px-3 bg-transparent border border-[rgba(23,22,20,0.22)] tabular-nums"
+                  />
+                </div>
+                <input
+                  placeholder="Payment terms"
+                  value={supTerms}
+                  onChange={(e) => setSupTerms(e.target.value)}
+                  className="w-full h-10 px-3 bg-transparent border border-[rgba(23,22,20,0.22)]"
+                />
+                <button
+                  type="submit"
+                  className="w-full h-10 border border-[#171614] cursor-pointer"
+                >
+                  Save Supplier
+                </button>
+              </form>
+
+              <div className="lg:col-span-7 space-y-3">
+                <h2 className="text-[16px] font-normal border-b border-[rgba(23,22,20,0.14)] pb-2">
+                  Agent Spend Ledger ({spends.length})
+                </h2>
+                {spends.length === 0 ? (
+                  <p className="text-[13px] text-[#5A554C]">
+                    No buying agent spends recorded yet.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-[rgba(23,22,20,0.14)] text-[13px]">
+                    {spends.map((sp) => (
+                      <div key={sp.id} className="py-3 space-y-1">
+                        <div className="flex justify-between gap-2">
+                          <span className="text-[#171614] font-semibold">
+                            {sp.itemTitle} · {sp.supplierName}
+                          </span>
+                          <span className="tabular-nums font-semibold">
+                            {formatUsd(sp.totalUsd, 'en')} ({sp.status})
+                          </span>
+                        </div>
+                        <p className="text-[#5A554C]">
+                          {sp.estimatedShippingDays}d to {sp.destinationCountry}{' '}
+                          · {sp.reason} · {formatFullDate(sp.at, 'en')}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* SELF-LEARNING LOOP TAB */}
+        {tab === 'learning' && (
+          <div className="space-y-10">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+              <form
+                onSubmit={handleRecordOutcome}
+                className="lg:col-span-6 border border-[rgba(23,22,20,0.14)] p-6 space-y-4 text-[13px]"
+              >
+                <h2 className="text-[17px] font-normal border-b border-[rgba(23,22,20,0.14)] pb-3">
+                  Record Real Delivery Outcome
+                </h2>
+                <label className="block space-y-1">
+                  <span className="text-[#5A554C]">Supplier</span>
+                  <select
+                    required
+                    value={outcomeSupplierId}
+                    onChange={(e) => setOutcomeSupplierId(e.target.value)}
+                    className="w-full h-10 px-2 bg-transparent border border-[rgba(23,22,20,0.22)]"
+                  >
+                    <option value="">Select supplier...</option>
+                    {suppliers.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="block space-y-1">
+                  <span className="text-[#5A554C]">Linked Spend (optional)</span>
+                  <select
+                    value={outcomeSpendId}
+                    onChange={(e) => {
+                      setOutcomeSpendId(e.target.value);
+                      const found = spends.find((s) => s.id === e.target.value);
+                      if (found) {
+                        setOutcomeSupplierId(found.supplierId);
+                        setOutcomeItemTitle(found.itemTitle);
+                        setOutcomePromisedDays(String(found.estimatedShippingDays));
+                      }
+                    }}
+                    className="w-full h-10 px-2 bg-transparent border border-[rgba(23,22,20,0.22)]"
+                  >
+                    <option value="manual">Manual entry</option>
+                    {spends.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.itemTitle} ({s.supplierName})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="block space-y-1">
+                  <span className="text-[#5A554C]">Item title</span>
+                  <input
+                    required
+                    value={outcomeItemTitle}
+                    onChange={(e) => setOutcomeItemTitle(e.target.value)}
+                    className="w-full h-10 px-3 bg-transparent border border-[rgba(23,22,20,0.22)]"
+                  />
+                </label>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="space-y-1">
+                    <span className="text-[#5A554C]">Promised days</span>
+                    <input
+                      type="number"
+                      min={1}
+                      value={outcomePromisedDays}
+                      onChange={(e) => setOutcomePromisedDays(e.target.value)}
+                      className="w-full h-10 px-3 bg-transparent border border-[rgba(23,22,20,0.22)] tabular-nums"
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-[#5A554C]">Actual days</span>
+                    <input
+                      type="number"
+                      min={0}
+                      value={outcomeActualDays}
+                      onChange={(e) => setOutcomeActualDays(e.target.value)}
+                      className="w-full h-10 px-3 bg-transparent border border-[rgba(23,22,20,0.22)] tabular-nums"
+                    />
+                  </label>
+                </div>
+
+                <div className="flex flex-wrap gap-4 pt-1">
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={outcomeArrived}
+                      onChange={(e) => setOutcomeArrived(e.target.checked)}
+                    />
+                    <span>Arrived</span>
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={outcomeQualityOk}
+                      onChange={(e) => setOutcomeQualityOk(e.target.checked)}
+                    />
+                    <span>Quality OK</span>
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={outcomeComplained}
+                      onChange={(e) => setOutcomeComplained(e.target.checked)}
+                    />
+                    <span>Customer complained</span>
+                  </label>
+                </div>
+
+                <input
+                  placeholder="Outcome notes"
+                  value={outcomeNotes}
+                  onChange={(e) => setOutcomeNotes(e.target.value)}
+                  className="w-full h-10 px-3 bg-transparent border border-[rgba(23,22,20,0.22)]"
+                />
+
+                <button
+                  type="submit"
+                  disabled={learningBusy || !outcomeSupplierId}
+                  className="w-full h-11 bg-[#171614] text-[#F6F2EA] cursor-pointer disabled:opacity-50"
+                >
+                  Save Outcome & Learn
+                </button>
+              </form>
+
+              <div className="lg:col-span-6 space-y-4">
+                <div className="flex items-center justify-between border-b border-[rgba(23,22,20,0.14)] pb-3">
+                  <h2 className="text-[17px] font-normal">
+                    Supplier Reliability Ranking ({supplierRules.length})
+                  </h2>
+                  <button
+                    type="button"
+                    disabled={learningBusy}
+                    onClick={handleEvaluateAll}
+                    className="h-9 px-4 border border-[#171614] text-[12px] cursor-pointer"
+                  >
+                    Re-evaluate All
+                  </button>
+                </div>
+
+                {supplierRules.length === 0 ? (
+                  <p className="text-[13px] text-[#5A554C]">
+                    No supplier reliability rules computed yet. Record real
+                    delivery outcomes to start learning.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-[rgba(23,22,20,0.14)] text-[13px]">
+                    {[...supplierRules]
+                      .sort((a, b) => b.score - a.score)
+                      .map((r) => (
+                        <div key={r.supplierId} className="py-3 space-y-1">
+                          <div className="flex justify-between gap-2">
+                            <span className="text-[#171614] font-semibold">
+                              {r.supplierName}
+                            </span>
+                            <span
+                              className={`tabular-nums ${
+                                r.blocked ? 'text-[#8B2E2E]' : 'text-[#785A32]'
+                              }`}
+                            >
+                              Score {r.score}/100 ·{' '}
+                              {r.blocked ? 'BLOCKED' : 'ACTIVE'}
+                            </span>
+                          </div>
+                          <p className="text-[#5A554C]">{r.reason}</p>
+                        </div>
+                      ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Visible Rule Changes with One-Click Undo */}
+            <section className="space-y-4">
+              <h2 className="text-[17px] font-normal border-b border-[rgba(23,22,20,0.14)] pb-3">
+                Learned Rule Changes ({ruleChanges.length}) · Outcomes Recorded ({outcomes.length})
+              </h2>
+              {ruleChanges.length === 0 ? (
+                <p className="text-[13px] text-[#5A554C]">
+                  No rule adjustments logged yet.
+                </p>
+              ) : (
+                <div className="divide-y divide-[rgba(23,22,20,0.14)] text-[13px]">
+                  {ruleChanges.map((c) => (
+                    <div
+                      key={c.id}
+                      className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    >
+                      <div className="space-y-1">
+                        <p className="text-[#171614] font-semibold">
+                          {c.ruleSummary}
+                        </p>
+                        <p className="text-[#5A554C]">
+                          {formatFullDate(c.at, 'en')} ·{' '}
+                          {c.reverted
+                            ? `Reverted (${formatFullDate(c.revertedAt ?? c.at, 'en')})`
+                            : c.after.reason}
+                        </p>
+                      </div>
+                      {!c.reverted && (
+                        <button
+                          type="button"
+                          disabled={learningBusy}
+                          onClick={() => handleUndoRuleChange(c.id)}
+                          className="h-9 px-4 border border-[#8B2E2E] text-[#8B2E2E] text-[12px] cursor-pointer"
+                        >
+                          Undo
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
           </div>
         )}
       </main>

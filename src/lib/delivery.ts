@@ -1,21 +1,45 @@
-import type { DestinationCountry, Locale, OrderStatus } from '@/types/maat';
+import type {
+  DestinationCountry,
+  Locale,
+  OrderStatus,
+  ShippingMethod,
+} from '@/types/maat';
 
 const CAIRO_WEEKEND_DAYS = new Set([5, 6]); // Friday (5) and Saturday (6)
+
+/**
+ * Markets ordered strictly from shortest shipping time to longest.
+ */
+export const SHORTEST_MARKETS_FIRST: DestinationCountry[] = [
+  'EG_CAIRO',
+  'EG_OTHER',
+  'AE',
+  'SA',
+  'INTL',
+];
 
 export const DESTINATION_TRANSIT_DAYS: Record<DestinationCountry, number> = {
   EG_CAIRO: 0,
   EG_OTHER: 1,
-  SA: 3,
   AE: 3,
+  SA: 3,
   INTL: 5,
 };
 
 export const DESTINATION_SHIPPING_EGP: Record<DestinationCountry, number> = {
   EG_CAIRO: 75,
   EG_OTHER: 110,
-  SA: 490,
   AE: 450,
+  SA: 490,
   INTL: 850,
+};
+
+export const EXPRESS_SURCHARGE_EGP: Record<DestinationCountry, number> = {
+  EG_CAIRO: 80,
+  EG_OTHER: 95,
+  AE: 180,
+  SA: 180,
+  INTL: 260,
 };
 
 export const EGYPT_COD_FEE_EGP = 35;
@@ -61,8 +85,9 @@ function getCairoDateParts(date: Date): {
 export function addCairoWorkingDays(startDate: Date, workingDays: number): Date {
   const safeDays = Math.max(1, Math.round(workingDays));
   const cairoStart = getCairoDateParts(startDate);
-  // Construct UTC anchor at noon on Cairo calendar date
-  const cursor = new Date(Date.UTC(cairoStart.year, cairoStart.month - 1, cairoStart.day, 10, 0, 0));
+  const cursor = new Date(
+    Date.UTC(cairoStart.year, cairoStart.month - 1, cairoStart.day, 10, 0, 0),
+  );
 
   let added = 0;
   while (added < safeDays) {
@@ -75,15 +100,33 @@ export function addCairoWorkingDays(startDate: Date, workingDays: number): Date 
   return cursor;
 }
 
+export function calculateDeliveryWindowDays(
+  deliveryMinDays: number,
+  deliveryMaxDays: number,
+  destination: DestinationCountry = 'EG_CAIRO',
+  shippingMethod: ShippingMethod = 'standard',
+): { minDays: number; maxDays: number } {
+  const transitExtra = DESTINATION_TRANSIT_DAYS[destination] ?? 0;
+  const expressDiscount = shippingMethod === 'express' ? 1 : 0;
+  const minDays = Math.max(1, Math.round(deliveryMinDays) + transitExtra - expressDiscount);
+  const maxDays = Math.max(minDays, Math.round(deliveryMaxDays) + transitExtra - expressDiscount);
+  return { minDays, maxDays };
+}
+
 export function calculatePromisedDeliveryDate(
   deliveryMinDays: number,
   deliveryMaxDays: number,
   destination: DestinationCountry = 'EG_CAIRO',
   now: Date = new Date(),
+  shippingMethod: ShippingMethod = 'standard',
 ): Date {
-  const validMax = Math.max(deliveryMinDays, deliveryMaxDays, 1);
-  const transitExtra = DESTINATION_TRANSIT_DAYS[destination] ?? 0;
-  return addCairoWorkingDays(now, validMax + transitExtra);
+  const { maxDays } = calculateDeliveryWindowDays(
+    deliveryMinDays,
+    deliveryMaxDays,
+    destination,
+    shippingMethod,
+  );
+  return addCairoWorkingDays(now, maxDays);
 }
 
 export function formatArrivalDate(date: Date, locale: Locale): string {
@@ -108,8 +151,15 @@ export function formatFullDate(isoOrDate: string | Date, locale: Locale): string
   }).format(d);
 }
 
-export function calculateShippingEgp(destination: DestinationCountry): number {
-  return DESTINATION_SHIPPING_EGP[destination] ?? 110;
+export function calculateShippingEgp(
+  destination: DestinationCountry,
+  shippingMethod: ShippingMethod = 'standard',
+): number {
+  const base = DESTINATION_SHIPPING_EGP[destination] ?? 110;
+  if (shippingMethod === 'express') {
+    return base + (EXPRESS_SURCHARGE_EGP[destination] ?? 95);
+  }
+  return base;
 }
 
 export function isCodEligible(destination: DestinationCountry): boolean {

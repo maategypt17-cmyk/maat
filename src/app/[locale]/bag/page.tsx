@@ -6,19 +6,12 @@ import { useStore } from '@/components/StoreProvider';
 import { ResilientImage } from '@/components/ResilientImage';
 import { formatMoney, formatNumber } from '@/lib/currency';
 import {
+  SHORTEST_MARKETS_FIRST,
   calculatePromisedDeliveryDate,
   calculateShippingEgp,
   formatArrivalDate,
 } from '@/lib/delivery';
 import type { DestinationCountry } from '@/types/maat';
-
-const DESTINATIONS: DestinationCountry[] = [
-  'EG_CAIRO',
-  'EG_OTHER',
-  'SA',
-  'AE',
-  'INTL',
-];
 
 export default function BagPage() {
   const t = useTranslations('bag');
@@ -26,8 +19,11 @@ export default function BagPage() {
   const {
     locale,
     currency,
+    rates,
+    rateSource,
     destination,
     setDestination,
+    shippingMethod,
     cart,
     updateCartQty,
     removeFromCart,
@@ -37,13 +33,14 @@ export default function BagPage() {
     (sum, item) => sum + item.unitPrice * item.qty,
     0,
   );
-  const shippingEgp = cart.length > 0 ? calculateShippingEgp(destination) : 0;
+  const shippingEgp =
+    cart.length > 0 ? calculateShippingEgp(destination, shippingMethod) : 0;
   const totalEgp = subtotalEgp + shippingEgp;
 
   if (cart.length === 0) {
     return (
       <div className="mx-auto max-w-[760px] px-4 sm:px-8 py-20 space-y-6">
-        <h1 className="text-[26px] font-normal text-[#171614]">
+        <h1 className="font-display text-[28px] font-normal text-[#171614]">
           {t('emptyTitle')}
         </h1>
         <p className="text-[15px] text-[#5A554C]">{t('emptyBody')}</p>
@@ -59,7 +56,7 @@ export default function BagPage() {
 
   return (
     <div className="mx-auto max-w-[1040px] px-4 sm:px-8 py-10 sm:py-14 space-y-10">
-      <h1 className="text-[28px] font-normal text-[#171614] border-b border-[rgba(23,22,20,0.14)] pb-6">
+      <h1 className="font-display text-[32px] font-normal text-[#171614] border-b border-[rgba(23,22,20,0.14)] pb-6">
         {t('title')}
       </h1>
 
@@ -70,6 +67,8 @@ export default function BagPage() {
               item.deliveryMinDays,
               item.deliveryMaxDays,
               destination,
+              new Date(),
+              shippingMethod,
             );
             return (
               <div
@@ -101,6 +100,7 @@ export default function BagPage() {
                         item.unitPrice * item.qty,
                         currency,
                         locale,
+                        rates,
                       )}
                     </p>
                   </div>
@@ -112,7 +112,7 @@ export default function BagPage() {
                   </p>
 
                   <div className="flex items-center justify-between pt-2">
-                    <div className="h-10 border border-[rgba(23,22,20,0.2)] inline-flex items-center gap-4 px-3">
+                    <div className="h-11 border border-[rgba(23,22,20,0.2)] inline-flex items-center gap-4 px-3">
                       <button
                         type="button"
                         aria-label="Decrease"
@@ -123,7 +123,7 @@ export default function BagPage() {
                             item.qty - 1,
                           )
                         }
-                        className="cursor-pointer"
+                        className="w-8 h-8 cursor-pointer"
                       >
                         −
                       </button>
@@ -140,7 +140,7 @@ export default function BagPage() {
                             item.qty + 1,
                           )
                         }
-                        className="cursor-pointer"
+                        className="w-8 h-8 cursor-pointer"
                       >
                         +
                       </button>
@@ -151,7 +151,7 @@ export default function BagPage() {
                       onClick={() =>
                         removeFromCart(item.productId, item.variantId)
                       }
-                      className="text-[13px] text-[#5A554C] hover:text-[#171614] cursor-pointer"
+                      className="min-h-[40px] text-[13px] text-[#5A554C] hover:text-[#171614] cursor-pointer"
                     >
                       {t('remove')}
                     </button>
@@ -172,7 +172,7 @@ export default function BagPage() {
               }
               className="w-full h-11 px-3 bg-transparent border border-[rgba(23,22,20,0.22)] text-[#171614]"
             >
-              {DESTINATIONS.map((d) => (
+              {SHORTEST_MARKETS_FIRST.map((d) => (
                 <option key={d} value={d}>
                   {tDest(d)}
                 </option>
@@ -184,24 +184,31 @@ export default function BagPage() {
             <div className="flex justify-between">
               <span className="text-[#5A554C]">{t('subtotal')}</span>
               <span className="tabular-nums font-semibold">
-                {formatMoney(subtotalEgp, currency, locale)}
+                {formatMoney(subtotalEgp, currency, locale, rates)}
               </span>
             </div>
             <div className="flex justify-between">
               <span className="text-[#5A554C]">{t('shipping')}</span>
               <span className="tabular-nums">
-                {formatMoney(shippingEgp, currency, locale)}
+                {formatMoney(shippingEgp, currency, locale, rates)}
               </span>
             </div>
             <div className="flex justify-between border-t border-[rgba(23,22,20,0.14)] pt-3 text-[16px]">
               <span>{t('total')}</span>
               <span className="font-semibold tabular-nums">
-                {formatMoney(totalEgp, currency, locale)}
+                {formatMoney(totalEgp, currency, locale, rates)}
               </span>
             </div>
           </div>
 
           <p className="text-[12px] text-[#5A554C]">{t('settlementNote')}</p>
+          {currency !== 'EGP' && (
+            <p className="text-[12px] text-[#785A32]">
+              {rateSource === 'live_fx'
+                ? t('rateSourceLive')
+                : t('rateSourceFallback')}
+            </p>
+          )}
 
           <Link
             href="/checkout"

@@ -2,6 +2,7 @@
 
 import {
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -10,7 +11,6 @@ import {
   query,
   serverTimestamp,
   setDoc,
-  deleteDoc,
   where,
   writeBatch,
 } from 'firebase/firestore';
@@ -21,17 +21,26 @@ import {
   calculatePromisedDeliveryDate,
   calculateShippingEgp,
 } from './delivery';
+import { DEFAULT_DAILY_CAP_USD } from './buying-agent';
 import type {
+  AgentSpend,
   CartItem,
   CurrencyCode,
   DemandRequest,
   DestinationCountry,
+  GuardrailsSettings,
   Locale,
   Order,
   OrderCustomer,
   OrderStatus,
   OrderTrackingProjection,
   Product,
+  PurchaseOutcome,
+  RankedDemandGroup,
+  RuleChange,
+  ShippingMethod,
+  Supplier,
+  SupplierRule,
 } from '@/types/maat';
 
 function serializeTimestamp(value: unknown): string {
@@ -48,6 +57,25 @@ function serializeTimestamp(value: unknown): string {
   return new Date().toISOString();
 }
 
+export function extractPhoneLast4(phone: string): string {
+  const digits = phone.replace(/\D/g, '');
+  if (digits.length >= 4) return digits.slice(-4);
+  return phone.trim().replace(/[^a-zA-Z0-9]/g, '').slice(-4).padStart(4, '0');
+}
+
+export function normalizeDemandKey(title: string, category: string): string {
+  const raw = `${title} ${category}`
+    .toLowerCase()
+    .replace(/[\u064B-\u065F\u0670]/g, '')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return raw.slice(0, 120) || 'general';
+}
+
 function mapProductDoc(id: string, data: Record<string, unknown>): Product {
   return {
     id,
@@ -60,13 +88,17 @@ function mapProductDoc(id: string, data: Record<string, unknown>): Product {
     category: String(data.category ?? 'objects'),
     priceEgp: Number(data.priceEgp ?? 0),
     images: Array.isArray(data.images) ? data.images.map(String) : [],
-    variants: Array.isArray(data.variants) ? (data.variants as Product['variants']) : [],
+    variants: Array.isArray(data.variants)
+      ? (data.variants as Product['variants'])
+      : [],
     deliveryMinDays: Number(data.deliveryMinDays ?? 3),
     deliveryMaxDays: Number(data.deliveryMaxDays ?? 5),
     material: data.material as Product['material'],
     dimensions: data.dimensions as Product['dimensions'],
     boxContents: data.boxContents as Product['boxContents'],
-    reviews: Array.isArray(data.reviews) ? (data.reviews as Product['reviews']) : [],
+    reviews: Array.isArray(data.reviews)
+      ? (data.reviews as Product['reviews'])
+      : [],
     offerId: String(data.offerId ?? ''),
     featuredRank:
       typeof data.featuredRank === 'number' ? data.featuredRank : undefined,
@@ -128,6 +160,7 @@ export interface PlaceOrderInput {
   displayCurrency: CurrencyCode;
   displayTotal: number;
   destinationCountry: DestinationCountry;
+  shippingMethod?: ShippingMethod;
   items: CartItem[];
   customer: OrderCustomer;
   paymentMethod: 'cod' | 'card';
@@ -136,22 +169,29 @@ export interface PlaceOrderInput {
 export interface PlaceOrderResult {
   orderId: string;
   orderNumber: string;
+  phoneLast4: string;
   promisedDeliveryDate: string;
   totalEgp: number;
+  paymentStatus: string;
 }
 
 export async function createOrderAtomic(
   input: PlaceOrderInput,
 ): Promise<PlaceOrderResult> {
-  const orderId = input.idempotencyKey.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 120);
+  const orderId = input.idempotencyKey
+    .replace(/[^a-zA-Z0-9_-]/g, '')
+    .slice(0, 120);
   const orderNumber = generateOrderNumber();
   const nowIso = new Date().toISOString();
+  const shippingMethod: ShippingMethod = input.shippingMethod ?? 'standard';
+  const phoneLast4 = extractPhoneLast4(input.customer.phone);
+  const trackingLookupId = `${orderNumber}_${phoneLast4}`;
 
   const subtotal = input.items.reduce(
     (sum, item) => sum + item.unitPrice * item.qty,
     0,
   );
-  const shipping = calculateShippingEgp(input.destinationCountry);
+  const shipping = calculateShippingEgp(input.destinationCountry, shippingMethod);
   const codFee = calculateCodFeeEgp(input.destinationCountry, input.paymentMethod);
   const total = subtotal + shipping + codFee;
 
@@ -161,6 +201,8 @@ export async function createOrderAtomic(
     maxMinDays,
     maxMaxDays,
     input.destinationCountry,
+    new Date(),
+    shippingMethod,
   );
   const promisedDeliveryDate = promisedDate.toISOString();
 
@@ -172,6 +214,8 @@ export async function createOrderAtomic(
     displayCurrency: input.displayCurrency,
     displayTotal: input.displayTotal,
     destinationCountry: input.destinationCountry,
+    shippingMethod,
+    phoneLast4,
     items: input.items.map((item) => ({
       productId: item.productId,
       variantId: item.variantId,
@@ -227,6 +271,7 @@ export async function createOrderAtomic(
     paymentMethod: input.paymentMethod,
     promisedDeliveryDate,
     destinationCountry: input.destinationCountry,
+    shippingMethod,
     carrier: orderDocPayload.tracking.carrier,
     trackingNumber: '',
     trackingUrl: '',
@@ -239,30 +284,41 @@ export async function createOrderAtomic(
     const batch = writeBatch(db);
     batch.set(doc(db, 'orders', orderId), orderDocPayload);
     batch.set(doc(db, 'orders', orderId, 'events', 'placed'), initialEvent);
-    batch.set(doc(db, 'order_tracking', orderNumber), trackingPayload);
+    batch.set(doc(db, 'order_tracking', trackingLookupId), trackingPayload);
     await batch.commit();
     return {
       orderId,
       orderNumber,
+      phoneLast4,
       promisedDeliveryDate,
       totalEgp: total,
+      paymentStatus: 'pending',
     };
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, `orders/${orderId}`);
   }
 }
 
-export async function getOrderTrackingByNumber(
+export async function getOrderTrackingByNumberAndPhone(
   orderNumber: string,
+  phoneLast4: string,
 ): Promise<OrderTrackingProjection | null> {
-  const clean = orderNumber.trim().toUpperCase();
-  if (!clean || !/^[a-zA-Z0-9_-]{4,60}$/.test(clean)) return null;
+  const cleanOrder = orderNumber.trim().toUpperCase();
+  const cleanLast4 = phoneLast4.replace(/\D/g, '').slice(-4);
+  if (
+    !cleanOrder ||
+    !/^[a-zA-Z0-9_-]{4,60}$/.test(cleanOrder) ||
+    !/^\d{4}$/.test(cleanLast4)
+  ) {
+    return null;
+  }
+  const lookupId = `${cleanOrder}_${cleanLast4}`;
   try {
-    const snap = await getDoc(doc(db, 'order_tracking', clean));
+    const snap = await getDoc(doc(db, 'order_tracking', lookupId));
     if (!snap.exists()) return null;
     return snap.data() as OrderTrackingProjection;
   } catch (error) {
-    handleFirestoreError(error, OperationType.GET, `order_tracking/${clean}`);
+    handleFirestoreError(error, OperationType.GET, `order_tracking/${lookupId}`);
   }
 }
 
@@ -281,8 +337,10 @@ export async function submitDemandRequest(
   input: SubmitDemandInput,
 ): Promise<string> {
   const demandId = `DEM-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
+  const normalizedKey = normalizeDemandKey(input.title, input.category);
   const payload: Record<string, unknown> = {
     title: input.title.trim(),
+    normalizedKey,
     category: input.category.trim(),
     notes: input.notes.trim(),
     destinationCountry: input.destinationCountry,
@@ -317,7 +375,9 @@ export async function adminListAllProducts(): Promise<Product[]> {
   }
 }
 
-export async function adminSaveProduct(product: Omit<Product, 'id'> & { id?: string }): Promise<string> {
+export async function adminSaveProduct(
+  product: Omit<Product, 'id'> & { id?: string },
+): Promise<string> {
   const id =
     product.id?.trim() ||
     product.slug.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 80) ||
@@ -325,9 +385,13 @@ export async function adminSaveProduct(product: Omit<Product, 'id'> & { id?: str
 
   if (
     product.status === 'live' &&
-    (!product.deliveryMinDays || !product.deliveryMaxDays || product.deliveryMaxDays < product.deliveryMinDays)
+    (!product.deliveryMinDays ||
+      !product.deliveryMaxDays ||
+      product.deliveryMaxDays < product.deliveryMinDays)
   ) {
-    throw new Error('Live products require valid deliveryMinDays and deliveryMaxDays.');
+    throw new Error(
+      'Live products require valid deliveryMinDays and deliveryMaxDays.',
+    );
   }
 
   const payload = {
@@ -377,6 +441,13 @@ export async function adminListOrders(): Promise<Order[]> {
     const snap = await getDocs(q);
     return snap.docs.map((d) => {
       const data = d.data() as Record<string, unknown>;
+      const customer = (data.customer as OrderCustomer) ?? {
+        name: '',
+        phone: '',
+        address: '',
+        city: '',
+        governorate: '',
+      };
       return {
         id: d.id,
         orderNumber: String(data.orderNumber ?? d.id),
@@ -386,7 +457,14 @@ export async function adminListOrders(): Promise<Order[]> {
         displayCurrency: data.displayCurrency as CurrencyCode | undefined,
         displayTotal:
           typeof data.displayTotal === 'number' ? data.displayTotal : undefined,
-        destinationCountry: data.destinationCountry as DestinationCountry | undefined,
+        destinationCountry: data.destinationCountry as
+          | DestinationCountry
+          | undefined,
+        shippingMethod: (data.shippingMethod as ShippingMethod) ?? 'standard',
+        phoneLast4:
+          typeof data.phoneLast4 === 'string'
+            ? data.phoneLast4
+            : extractPhoneLast4(customer.phone || ''),
         items: Array.isArray(data.items) ? (data.items as Order['items']) : [],
         subtotal: Number(data.subtotal ?? 0),
         shipping: Number(data.shipping ?? 0),
@@ -394,13 +472,7 @@ export async function adminListOrders(): Promise<Order[]> {
         total: Number(data.total ?? 0),
         paymentMethod: (data.paymentMethod as 'cod' | 'card') ?? 'cod',
         paymentStatus: String(data.paymentStatus ?? 'pending'),
-        customer: (data.customer as OrderCustomer) ?? {
-          name: '',
-          phone: '',
-          address: '',
-          city: '',
-          governorate: '',
-        },
+        customer,
         promisedDeliveryDate: String(data.promisedDeliveryDate ?? ''),
         status: (data.status as OrderStatus) ?? 'placed',
         idempotencyKey: String(data.idempotencyKey ?? d.id),
@@ -435,7 +507,16 @@ export async function adminUpdateOrderStatus(params: {
   note: string;
   actorEmail: string;
 }): Promise<void> {
-  const { order, newStatus, paymentStatus, carrier, trackingNumber, trackingUrl, note, actorEmail } = params;
+  const {
+    order,
+    newStatus,
+    paymentStatus,
+    carrier,
+    trackingNumber,
+    trackingUrl,
+    note,
+    actorEmail,
+  } = params;
   const nowIso = new Date().toISOString();
   const eventId = `evt-${Date.now()}`;
   const event = {
@@ -446,8 +527,12 @@ export async function adminUpdateOrderStatus(params: {
     note: note.trim() || `Status updated to ${newStatus}`,
   };
 
+  const phoneLast4 =
+    order.phoneLast4 || extractPhoneLast4(order.customer.phone || '');
+  const trackingLookupId = `${order.orderNumber}_${phoneLast4}`;
+
   try {
-    const trackingRef = doc(db, 'order_tracking', order.orderNumber);
+    const trackingRef = doc(db, 'order_tracking', trackingLookupId);
     const trackingSnap = await getDoc(trackingRef);
     const prevEvents = trackingSnap.exists()
       ? ((trackingSnap.data().events as OrderTrackingProjection['events']) ?? [])
@@ -473,6 +558,7 @@ export async function adminUpdateOrderStatus(params: {
       paymentMethod: order.paymentMethod,
       promisedDeliveryDate: order.promisedDeliveryDate,
       destinationCountry: order.destinationCountry ?? 'EG_CAIRO',
+      shippingMethod: order.shippingMethod ?? 'standard',
       carrier: carrier.trim(),
       trackingNumber: trackingNumber.trim(),
       trackingUrl: trackingUrl.trim(),
@@ -492,15 +578,20 @@ export async function adminListDemands(): Promise<DemandRequest[]> {
     const q = query(
       collection(db, 'demands'),
       orderBy('createdAt', 'desc'),
-      limit(100),
+      limit(200),
     );
     const snap = await getDocs(q);
     return snap.docs.map((d) => {
       const data = d.data() as Record<string, unknown>;
+      const title = String(data.title ?? '');
+      const category = String(data.category ?? '');
       return {
         id: d.id,
-        title: String(data.title ?? ''),
-        category: String(data.category ?? ''),
+        title,
+        normalizedKey: data.normalizedKey
+          ? String(data.normalizedKey)
+          : normalizeDemandKey(title, category),
+        category,
         notes: String(data.notes ?? ''),
         destinationCountry:
           (data.destinationCountry as DestinationCountry) ?? 'EG_CAIRO',
@@ -517,6 +608,36 @@ export async function adminListDemands(): Promise<DemandRequest[]> {
   }
 }
 
+export function rankDemandRequests(
+  demands: DemandRequest[],
+): RankedDemandGroup[] {
+  const groups = new Map<string, RankedDemandGroup>();
+  for (const d of demands) {
+    const key = d.normalizedKey || normalizeDemandKey(d.title, d.category);
+    const existing = groups.get(key);
+    if (!existing) {
+      groups.set(key, {
+        normalizedKey: key,
+        title: d.title,
+        category: d.category,
+        count: 1,
+        latestAt: d.createdAt,
+        requests: [d],
+      });
+    } else {
+      existing.count += 1;
+      existing.requests.push(d);
+      if (d.createdAt > existing.latestAt) {
+        existing.latestAt = d.createdAt;
+      }
+    }
+  }
+  return Array.from(groups.values()).sort((a, b) => {
+    if (b.count !== a.count) return b.count - a.count;
+    return b.latestAt.localeCompare(a.latestAt);
+  });
+}
+
 export async function adminUpdateDemandStatus(
   demandId: string,
   status: DemandRequest['status'],
@@ -528,5 +649,168 @@ export async function adminUpdateDemandStatus(
     await setDoc(ref, { ...snap.data(), status }, { merge: true });
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `demands/${demandId}`);
+  }
+}
+
+export async function adminGetGuardrails(): Promise<GuardrailsSettings> {
+  const defaults: GuardrailsSettings = {
+    dailyCapUsd: DEFAULT_DAILY_CAP_USD,
+    perOrderCapUsd: 50,
+    autoRefundMaxEgp: 1000,
+    marginFloorPct: 35,
+    adTestDailyUsd: 50,
+    killWindowDays: [3, 5],
+    scaleStepPct: [15, 20],
+    mode: 'supervised',
+    halt: false,
+    updatedAt: new Date().toISOString(),
+  };
+  try {
+    const snap = await getDoc(doc(db, 'settings', 'guardrails'));
+    if (!snap.exists()) return defaults;
+    const data = snap.data() as Partial<GuardrailsSettings>;
+    return {
+      ...defaults,
+      ...data,
+      dailyCapUsd:
+        typeof data.dailyCapUsd === 'number'
+          ? data.dailyCapUsd
+          : DEFAULT_DAILY_CAP_USD,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, 'settings/guardrails');
+  }
+}
+
+export async function adminSaveDailyCapUsd(
+  dailyCapUsd: number,
+  halt?: boolean,
+): Promise<void> {
+  const cleanCap = Math.max(0, Math.min(100000, Number(dailyCapUsd) || 0));
+  try {
+    const ref = doc(db, 'settings', 'guardrails');
+    const existing = await adminGetGuardrails();
+    const { dailyCapUsd: _prevCap, ...rest } = existing;
+    void _prevCap;
+    await setDoc(ref, {
+      ...rest,
+      dailyCapUsd: cleanCap,
+      halt: typeof halt === 'boolean' ? halt : existing.halt,
+      updatedAt: new Date().toISOString(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'settings/guardrails');
+  }
+}
+
+export async function adminListSuppliers(): Promise<Supplier[]> {
+  try {
+    const snap = await getDocs(query(collection(db, 'suppliers'), limit(100)));
+    return snap.docs.map((d) => {
+      const data = d.data() as Record<string, unknown>;
+      return {
+        id: d.id,
+        name: String(data.name ?? ''),
+        country: String(data.country ?? 'Egypt'),
+        phone: String(data.phone ?? ''),
+        whitelisted: Boolean(data.whitelisted ?? true),
+        leadTimeDays: Number(data.leadTimeDays ?? 3),
+        returnWindowDays: Number(data.returnWindowDays ?? 14),
+        paymentTerms: String(data.paymentTerms ?? 'Prepaid USD'),
+        createdAt: serializeTimestamp(data.createdAt),
+      };
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'suppliers');
+  }
+}
+
+export async function adminSaveSupplier(
+  supplier: Omit<Supplier, 'id' | 'createdAt'> & { id?: string },
+): Promise<string> {
+  const id =
+    supplier.id?.trim() ||
+    supplier.name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')
+      .slice(0, 60) ||
+    `sup-${Date.now()}`;
+  try {
+    await setDoc(doc(db, 'suppliers', id), {
+      name: supplier.name.trim(),
+      country: supplier.country.trim(),
+      phone: supplier.phone.trim(),
+      whitelisted: supplier.whitelisted,
+      leadTimeDays: Number(supplier.leadTimeDays) || 3,
+      returnWindowDays: Number(supplier.returnWindowDays) || 14,
+      paymentTerms: supplier.paymentTerms.trim() || 'Prepaid USD',
+      createdAt: new Date().toISOString(),
+    });
+    return id;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `suppliers/${id}`);
+  }
+}
+
+export async function adminListAgentSpends(): Promise<AgentSpend[]> {
+  try {
+    const q = query(
+      collection(db, 'agent_spends'),
+      orderBy('at', 'desc'),
+      limit(100),
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => ({
+      id: d.id,
+      ...(d.data() as Omit<AgentSpend, 'id'>),
+    }));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'agent_spends');
+  }
+}
+
+export async function adminListPurchaseOutcomes(): Promise<PurchaseOutcome[]> {
+  try {
+    const q = query(
+      collection(db, 'purchase_outcomes'),
+      orderBy('at', 'desc'),
+      limit(100),
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => ({
+      id: d.id,
+      ...(d.data() as Omit<PurchaseOutcome, 'id'>),
+    }));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'purchase_outcomes');
+  }
+}
+
+export async function adminListSupplierRules(): Promise<SupplierRule[]> {
+  try {
+    const snap = await getDocs(
+      query(collection(db, 'supplier_rules'), limit(100)),
+    );
+    return snap.docs.map((d) => d.data() as SupplierRule);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'supplier_rules');
+  }
+}
+
+export async function adminListRuleChanges(): Promise<RuleChange[]> {
+  try {
+    const q = query(
+      collection(db, 'rule_changes'),
+      orderBy('at', 'desc'),
+      limit(50),
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => ({
+      id: d.id,
+      ...(d.data() as Omit<RuleChange, 'id'>),
+    }));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'rule_changes');
   }
 }

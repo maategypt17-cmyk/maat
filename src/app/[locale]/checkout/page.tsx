@@ -5,8 +5,9 @@ import { useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/routing';
 import { useStore } from '@/components/StoreProvider';
 import { createOrderAtomic } from '@/lib/store-service';
-import { convertFromEgp, formatMoney } from '@/lib/currency';
+import { convertFromEgp, formatMoney, formatNumber } from '@/lib/currency';
 import {
+  SHORTEST_MARKETS_FIRST,
   calculateCodFeeEgp,
   calculatePromisedDeliveryDate,
   calculateShippingEgp,
@@ -15,14 +16,6 @@ import {
 } from '@/lib/delivery';
 import type { DestinationCountry } from '@/types/maat';
 
-const DESTINATIONS: DestinationCountry[] = [
-  'EG_CAIRO',
-  'EG_OTHER',
-  'SA',
-  'AE',
-  'INTL',
-];
-
 export default function CheckoutPage() {
   const t = useTranslations('checkout');
   const tDest = useTranslations('destinations');
@@ -30,9 +23,15 @@ export default function CheckoutPage() {
   const {
     locale,
     currency,
+    rates,
+    paymobConnected,
     destination,
     setDestination,
+    shippingMethod,
+    setShippingMethod,
     cart,
+    updateCartQty,
+    removeFromCart,
     clearCart,
   } = useStore();
 
@@ -45,7 +44,6 @@ export default function CheckoutPage() {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
-  // Stable client idempotency key per checkout session prevents duplicate orders on double-submit
   const idempotencyKeyRef = useRef<string>('');
   useEffect(() => {
     if (!idempotencyKeyRef.current) {
@@ -57,15 +55,22 @@ export default function CheckoutPage() {
   }, []);
 
   const codAllowed = isCodEligible(destination);
-  const effectivePaymentMethod: 'cod' | 'card' = codAllowed
-    ? paymentMethod
-    : 'card';
+  const effectivePaymentMethod: 'cod' | 'card' =
+    codAllowed && paymentMethod === 'cod'
+      ? 'cod'
+      : paymobConnected
+        ? 'card'
+        : 'cod';
+  const canPlaceOrder =
+    cart.length > 0 && (codAllowed || paymobConnected);
 
   const subtotalEgp = cart.reduce(
     (sum, item) => sum + item.unitPrice * item.qty,
     0,
   );
-  const shippingEgp = calculateShippingEgp(destination);
+  const standardCostEgp = calculateShippingEgp(destination, 'standard');
+  const expressCostEgp = calculateShippingEgp(destination, 'express');
+  const shippingEgp = calculateShippingEgp(destination, shippingMethod);
   const codFeeEgp = calculateCodFeeEgp(destination, effectivePaymentMethod);
   const totalEgp = subtotalEgp + shippingEgp + codFeeEgp;
 
@@ -75,12 +80,14 @@ export default function CheckoutPage() {
           Math.max(...cart.map((i) => i.deliveryMinDays)),
           Math.max(...cart.map((i) => i.deliveryMaxDays)),
           destination,
+          new Date(),
+          shippingMethod,
         )
       : new Date();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (submitting || cart.length === 0) return;
+    if (submitting || !canPlaceOrder) return;
 
     setSubmitting(true);
     setErrorMsg('');
@@ -89,8 +96,9 @@ export default function CheckoutPage() {
         idempotencyKey: idempotencyKeyRef.current,
         locale,
         displayCurrency: currency,
-        displayTotal: convertFromEgp(totalEgp, currency),
+        displayTotal: convertFromEgp(totalEgp, currency, rates),
         destinationCountry: destination,
+        shippingMethod,
         items: cart,
         customer: {
           name,
@@ -101,8 +109,22 @@ export default function CheckoutPage() {
         },
         paymentMethod: effectivePaymentMethod,
       });
+
+      try {
+        sessionStorage.setItem(
+          `maat_last_order_${result.orderNumber}`,
+          JSON.stringify(result),
+        );
+      } catch {
+        // Ignore sessionStorage failures
+      }
+
       clearCart();
-      router.push(`/confirmation/${encodeURIComponent(result.orderNumber)}`);
+      router.push(
+        `/confirmation/${encodeURIComponent(result.orderNumber)}?last4=${encodeURIComponent(
+          result.phoneLast4,
+        )}`,
+      );
     } catch (err) {
       console.error(err);
       setErrorMsg(t('errorGeneric'));
@@ -113,7 +135,7 @@ export default function CheckoutPage() {
   if (cart.length === 0) {
     return (
       <div className="mx-auto max-w-[720px] px-4 sm:px-8 py-20 space-y-6">
-        <h1 className="text-[24px] font-normal">{t('title')}</h1>
+        <h1 className="font-display text-[32px] font-normal">{t('title')}</h1>
         <p className="text-[15px] text-[#5A554C]">{t('emptyBag')}</p>
         <Link
           href="/collection"
@@ -126,9 +148,11 @@ export default function CheckoutPage() {
   }
 
   return (
-    <div className="mx-auto max-w-[960px] px-4 sm:px-8 py-10 sm:py-14">
+    <div className="mx-auto max-w-[1020px] px-4 sm:px-8 py-10 sm:py-14">
       <div className="border-b border-[rgba(23,22,20,0.14)] pb-6 mb-10 space-y-2">
-        <h1 className="text-[28px] font-normal text-[#171614]">{t('title')}</h1>
+        <h1 className="font-display text-[32px] font-normal text-[#171614]">
+          {t('title')}
+        </h1>
         <p className="text-[14px] text-[#5A554C]">{t('subtitle')}</p>
       </div>
 
@@ -137,6 +161,71 @@ export default function CheckoutPage() {
         className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start"
       >
         <div className="lg:col-span-7 space-y-5">
+          {/* In-flow Bag Review & Adjustment */}
+          <div className="border border-[rgba(23,22,20,0.14)] p-4 space-y-3">
+            <p className="text-[13px] text-[#5A554C]">{t('bagItemsTitle')}</p>
+            <div className="divide-y divide-[rgba(23,22,20,0.1)]">
+              {cart.map((item) => (
+                <div
+                  key={`${item.productId}-${item.variantId}`}
+                  className="py-3 flex items-center justify-between gap-3 text-[13px]"
+                >
+                  <div>
+                    <p className="text-[#171614]">{item.title[locale]}</p>
+                    <p className="text-[12px] text-[#5A554C]">
+                      {item.variantLabel[locale]} ·{' '}
+                      {formatMoney(item.unitPrice, currency, locale, rates)}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <div className="h-9 border border-[rgba(23,22,20,0.2)] inline-flex items-center gap-2 px-2">
+                      <button
+                        type="button"
+                        aria-label="Decrease"
+                        onClick={() =>
+                          updateCartQty(
+                            item.productId,
+                            item.variantId,
+                            item.qty - 1,
+                          )
+                        }
+                        className="w-6 cursor-pointer"
+                      >
+                        −
+                      </button>
+                      <span className="tabular-nums">
+                        {formatNumber(item.qty, locale)}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label="Increase"
+                        onClick={() =>
+                          updateCartQty(
+                            item.productId,
+                            item.variantId,
+                            item.qty + 1,
+                          )
+                        }
+                        className="w-6 cursor-pointer"
+                      >
+                        +
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        removeFromCart(item.productId, item.variantId)
+                      }
+                      className="text-[12px] text-[#5A554C] underline cursor-pointer"
+                    >
+                      {t('remove')}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
           <label className="block space-y-1.5 text-[13px]">
             <span className="text-[#5A554C]">{t('name')}</span>
             <input
@@ -200,7 +289,7 @@ export default function CheckoutPage() {
                 }}
                 className="w-full h-12 px-3 bg-transparent border border-[rgba(23,22,20,0.22)] text-[14px] text-[#171614]"
               >
-                {DESTINATIONS.map((d) => (
+                {SHORTEST_MARKETS_FIRST.map((d) => (
                   <option key={d} value={d}>
                     {tDest(d)}
                   </option>
@@ -209,7 +298,54 @@ export default function CheckoutPage() {
             </label>
           </div>
 
-          {/* Payment Method: COD and Card both visible */}
+          {/* Shipping Method Selection */}
+          <div className="pt-4 space-y-3 border-t border-[rgba(23,22,20,0.14)]">
+            <span className="block text-[14px] text-[#171614]">
+              {t('shippingMethod')}
+            </span>
+            <label
+              className={`flex items-center justify-between p-4 border cursor-pointer ${
+                shippingMethod === 'standard'
+                  ? 'border-[#171614]'
+                  : 'border-[rgba(23,22,20,0.2)]'
+              }`}
+            >
+              <span className="text-[14px] text-[#171614]">
+                {t('standardShipping', {
+                  amount: formatMoney(standardCostEgp, currency, locale, rates),
+                })}
+              </span>
+              <input
+                type="radio"
+                name="shippingMethod"
+                value="standard"
+                checked={shippingMethod === 'standard'}
+                onChange={() => setShippingMethod('standard')}
+              />
+            </label>
+            <label
+              className={`flex items-center justify-between p-4 border cursor-pointer ${
+                shippingMethod === 'express'
+                  ? 'border-[#171614]'
+                  : 'border-[rgba(23,22,20,0.2)]'
+              }`}
+            >
+              <span className="text-[14px] text-[#171614]">
+                {t('expressShipping', {
+                  amount: formatMoney(expressCostEgp, currency, locale, rates),
+                })}
+              </span>
+              <input
+                type="radio"
+                name="shippingMethod"
+                value="express"
+                checked={shippingMethod === 'express'}
+                onChange={() => setShippingMethod('express')}
+              />
+            </label>
+          </div>
+
+          {/* Payment Method: COD always honest; Paymob Card ONLY when configured on server */}
           <div className="pt-4 space-y-3 border-t border-[rgba(23,22,20,0.14)]">
             <span className="block text-[14px] text-[#171614]">
               {t('paymentMethod')}
@@ -217,7 +353,7 @@ export default function CheckoutPage() {
 
             <label
               className={`flex items-center justify-between p-4 border cursor-pointer ${
-                effectivePaymentMethod === 'cod'
+                effectivePaymentMethod === 'cod' && codAllowed
                   ? 'border-[#171614]'
                   : 'border-[rgba(23,22,20,0.2)]'
               } ${!codAllowed ? 'opacity-50 cursor-not-allowed' : ''}`}
@@ -228,34 +364,32 @@ export default function CheckoutPage() {
                 name="paymentMethod"
                 value="cod"
                 disabled={!codAllowed}
-                checked={effectivePaymentMethod === 'cod'}
+                checked={effectivePaymentMethod === 'cod' && codAllowed}
                 onChange={() => setPaymentMethod('cod')}
               />
             </label>
-            {!codAllowed && (
-              <p className="text-[12px] text-[#5A554C]">
-                {t('codUnavailable')}
-              </p>
+
+            {paymobConnected && (
+              <label
+                className={`flex items-center justify-between p-4 border cursor-pointer ${
+                  effectivePaymentMethod === 'card'
+                    ? 'border-[#171614]'
+                    : 'border-[rgba(23,22,20,0.2)]'
+                }`}
+              >
+                <span className="text-[14px] text-[#171614]">{t('card')}</span>
+                <input
+                  type="radio"
+                  name="paymentMethod"
+                  value="card"
+                  checked={effectivePaymentMethod === 'card'}
+                  onChange={() => setPaymentMethod('card')}
+                />
+              </label>
             )}
 
-            <label
-              className={`flex items-center justify-between p-4 border cursor-pointer ${
-                effectivePaymentMethod === 'card'
-                  ? 'border-[#171614]'
-                  : 'border-[rgba(23,22,20,0.2)]'
-              }`}
-            >
-              <span className="text-[14px] text-[#171614]">{t('card')}</span>
-              <input
-                type="radio"
-                name="paymentMethod"
-                value="card"
-                checked={effectivePaymentMethod === 'card'}
-                onChange={() => setPaymentMethod('card')}
-              />
-            </label>
-            {effectivePaymentMethod === 'card' && (
-              <p className="text-[12px] text-[#5A554C]">{t('cardNote')}</p>
+            {!codAllowed && !paymobConnected && (
+              <p className="text-[13px] text-[#8B2E2E]">{t('codOnlyEgypt')}</p>
             )}
           </div>
         </div>
@@ -265,27 +399,27 @@ export default function CheckoutPage() {
             <div className="flex justify-between">
               <span className="text-[#5A554C]">{t('subtotal')}</span>
               <span className="tabular-nums font-semibold">
-                {formatMoney(subtotalEgp, currency, locale)}
+                {formatMoney(subtotalEgp, currency, locale, rates)}
               </span>
             </div>
             <div className="flex justify-between">
               <span className="text-[#5A554C]">{t('shipping')}</span>
               <span className="tabular-nums">
-                {formatMoney(shippingEgp, currency, locale)}
+                {formatMoney(shippingEgp, currency, locale, rates)}
               </span>
             </div>
             {codFeeEgp > 0 && (
               <div className="flex justify-between">
                 <span className="text-[#5A554C]">{t('codFee')}</span>
                 <span className="tabular-nums">
-                  {formatMoney(codFeeEgp, currency, locale)}
+                  {formatMoney(codFeeEgp, currency, locale, rates)}
                 </span>
               </div>
             )}
             <div className="flex justify-between border-t border-[rgba(23,22,20,0.14)] pt-3 text-[17px]">
               <span>{t('total')}</span>
               <span className="font-semibold tabular-nums">
-                {formatMoney(totalEgp, currency, locale)}
+                {formatMoney(totalEgp, currency, locale, rates)}
               </span>
             </div>
           </div>
@@ -304,7 +438,7 @@ export default function CheckoutPage() {
 
           <button
             type="submit"
-            disabled={submitting}
+            disabled={submitting || !canPlaceOrder}
             className="w-full h-[52px] bg-[#171614] text-[#F6F2EA] text-[15px] maat-transition hover:opacity-90 disabled:opacity-50 cursor-pointer"
           >
             {submitting ? t('submitting') : t('submitOrder')}

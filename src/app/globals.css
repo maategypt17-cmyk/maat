@@ -1,4 +1,8 @@
 @import "tailwindcss";
+@import "@fontsource/cormorant-garamond/400.css";
+@import "@fontsource/cormorant-garamond/600.css";
+@import "@fontsource/amiri/400.css";
+@import "@fontsource/amiri/700.css";
 @import "@fontsource/ibm-plex-sans-arabic/400.css";
 @import "@fontsource/ibm-plex-sans-arabic/600.css";
 @import "@fontsource/inter/400.css";
@@ -25,6 +29,16 @@ body {
 
 html[dir="rtl"] body {
   font-family: "IBM Plex Sans Arabic", "Inter", system-ui, -apple-system, sans-serif;
+}
+
+h1, h2, .font-display {
+  font-family: "Cormorant Garamond", "Amiri", Georgia, serif;
+}
+
+html[dir="rtl"] h1,
+html[dir="rtl"] h2,
+html[dir="rtl"] .font-display {
+  font-family: "Amiri", "Cormorant Garamond", Georgia, serif;
 }
 
 .tabular-nums {

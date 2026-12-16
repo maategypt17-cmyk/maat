@@ -5,9 +5,11 @@ export type CurrencyCode = 'EGP' | 'USD' | 'SAR' | 'AED';
 export type DestinationCountry =
   | 'EG_CAIRO'
   | 'EG_OTHER'
-  | 'SA'
   | 'AE'
+  | 'SA'
   | 'INTL';
+
+export type ShippingMethod = 'standard' | 'express';
 
 export type OrderStatus =
   | 'placed'
@@ -113,6 +115,8 @@ export interface Order {
   displayCurrency?: CurrencyCode;
   displayTotal?: number;
   destinationCountry?: DestinationCountry;
+  shippingMethod?: ShippingMethod;
+  phoneLast4?: string;
   items: OrderItem[];
   subtotal: number;
   shipping: number;
@@ -146,6 +150,7 @@ export interface OrderTrackingProjection {
   paymentMethod: 'cod' | 'card';
   promisedDeliveryDate: string;
   destinationCountry: DestinationCountry;
+  shippingMethod?: ShippingMethod;
   carrier: string;
   trackingNumber: string;
   trackingUrl: string;
@@ -157,6 +162,7 @@ export interface OrderTrackingProjection {
 export interface DemandRequest {
   id: string;
   title: string;
+  normalizedKey?: string;
   category: string;
   notes: string;
   destinationCountry: DestinationCountry;
@@ -166,4 +172,110 @@ export interface DemandRequest {
   locale: Locale;
   status: 'open' | 'reviewing' | 'sourced' | 'closed';
   createdAt: string;
+}
+
+export interface RankedDemandGroup {
+  normalizedKey: string;
+  title: string;
+  category: string;
+  count: number;
+  latestAt: string;
+  requests: DemandRequest[];
+}
+
+export interface Supplier {
+  id: string;
+  name: string;
+  country: string;
+  phone: string;
+  whitelisted: boolean;
+  leadTimeDays: number;
+  returnWindowDays: number;
+  paymentTerms: string;
+  createdAt: string;
+}
+
+export interface GuardrailsSettings {
+  dailyCapUsd: number;
+  perOrderCapUsd: number;
+  autoRefundMaxEgp: number;
+  marginFloorPct: number;
+  adTestDailyUsd: number;
+  killWindowDays: [number, number];
+  scaleStepPct: [number, number];
+  mode: 'dry_run' | 'supervised' | 'autonomous';
+  halt: boolean;
+  updatedAt: string;
+}
+
+export interface AgentCandidate {
+  supplierId: string;
+  supplierName: string;
+  country: string;
+  productTitle: string;
+  unitCostUsd: number;
+  shipCostUsd: number;
+  totalCostUsd: number;
+  estimatedShippingDays: number;
+  source: 'whitelisted_catalog' | 'gemini_research';
+  url?: string;
+  notes: string;
+}
+
+export interface AgentSpend {
+  id: string;
+  at: string;
+  dayKey: string;
+  itemTitle: string;
+  demandId?: string;
+  orderNumber?: string;
+  supplierId: string;
+  supplierName: string;
+  unitCostUsd: number;
+  shipCostUsd: number;
+  totalUsd: number;
+  estimatedShippingDays: number;
+  destinationCountry: DestinationCountry;
+  reason: string;
+  status: 'completed' | 'rejected_cap' | 'failed';
+  actorEmail: string;
+}
+
+export interface PurchaseOutcome {
+  id: string;
+  at: string;
+  spendId: string;
+  supplierId: string;
+  supplierName: string;
+  itemTitle: string;
+  arrived: boolean;
+  promisedDays: number;
+  actualDays: number;
+  qualityAcceptable: boolean;
+  customerComplained: boolean;
+  notes: string;
+  actorEmail: string;
+}
+
+export interface SupplierRule {
+  supplierId: string;
+  supplierName: string;
+  score: number;
+  priorityWeight: number;
+  blocked: boolean;
+  reason: string;
+  updatedAt: string;
+}
+
+export interface RuleChange {
+  id: string;
+  at: string;
+  supplierId: string;
+  supplierName: string;
+  ruleSummary: string;
+  before: SupplierRule | null;
+  after: SupplierRule;
+  reverted: boolean;
+  revertedAt?: string;
+  actorEmail: string;
 }

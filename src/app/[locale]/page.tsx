@@ -15,7 +15,7 @@ import type { Product } from '@/types/maat';
 
 export default function HomePage() {
   const t = useTranslations('home');
-  const { locale, currency, destination, addToCart } = useStore();
+  const { locale, currency, rates, destination, addToCart } = useStore();
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [addedId, setAddedId] = useState<string | null>(null);
@@ -35,7 +35,10 @@ export default function HomePage() {
   }, []);
 
   const heroProduct = products[0] ?? null;
-  const secondaryProducts = products.slice(1, 7);
+  const bestSellers = products.slice(1, 7);
+  const newArrivals = [...products]
+    .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''))
+    .slice(0, 3);
   const categories = Array.from(
     new Set(products.map((p) => p.category).filter(Boolean)),
   );
@@ -78,8 +81,8 @@ export default function HomePage() {
           <div className="aspect-[4/5] sm:aspect-[16/9] w-full bg-[#EFEAE0]" />
         </section>
       ) : heroProduct ? (
-        <section className="mx-auto max-w-[1280px] sm:px-8 sm:py-12">
-          <div className="grid grid-cols-1 lg:grid-cols-12 lg:gap-14 items-center">
+        <section className="mx-auto max-w-[1280px] sm:px-8 sm:py-14">
+          <div className="grid grid-cols-1 lg:grid-cols-12 lg:gap-16 items-center">
             <div className="lg:col-span-7 w-full">
               <Link href={`/product/${heroProduct.slug}`} className="block">
                 <div className="aspect-[4/5] w-full bg-[#F6F2EA] overflow-hidden">
@@ -87,22 +90,26 @@ export default function HomePage() {
                     src={heroProduct.images[0]}
                     alt={heroProduct.title[locale]}
                     priority
+                    sizes="(max-width: 1024px) 100vw, 58vw"
                     className="w-full h-full object-cover"
                   />
                 </div>
               </Link>
             </div>
 
-            <div className="lg:col-span-5 px-4 sm:px-0 pt-5 pb-10 lg:py-0 space-y-4">
+            <div className="lg:col-span-5 px-4 sm:px-0 pt-6 pb-10 lg:py-0 space-y-5">
+              <p className="text-[12px] tracking-[0.18em] text-[#785A32]">
+                {t('heroKicker')}
+              </p>
               <Link
                 href={`/product/${heroProduct.slug}`}
-                className="block space-y-2"
+                className="block space-y-3"
               >
-                <h1 className="text-[21px] leading-[1.35] font-normal text-[#171614] text-balance">
+                <h1 className="font-display text-[28px] sm:text-[36px] leading-[1.22] font-normal text-[#171614] text-balance">
                   {heroProduct.title[locale]}
                 </h1>
-                <p className="text-[19px] font-semibold text-[#171614] tabular-nums">
-                  {formatMoney(heroProduct.priceEgp, currency, locale)}
+                <p className="text-[20px] font-semibold text-[#171614] tabular-nums">
+                  {formatMoney(heroProduct.priceEgp, currency, locale, rates)}
                 </p>
               </Link>
 
@@ -136,7 +143,7 @@ export default function HomePage() {
       ) : (
         <section
           aria-label="Empty Catalogue"
-          className="mx-auto max-w-[1280px] sm:px-8 sm:py-14"
+          className="mx-auto max-w-[1280px] sm:px-8 sm:py-16"
         >
           <div className="grid grid-cols-1 lg:grid-cols-12 lg:gap-16 items-center">
             <div className="lg:col-span-7 w-full">
@@ -145,17 +152,18 @@ export default function HomePage() {
                   src="/images/atelier-plinth.jpg"
                   alt={t('emptyTitle')}
                   priority
+                  sizes="(max-width: 1024px) 100vw, 58vw"
                   className="w-full h-full object-cover"
                 />
               </div>
             </div>
 
             <div className="lg:col-span-5 px-4 sm:px-0 py-10 lg:py-0 space-y-6">
-              <div className="space-y-3">
-                <h1 className="text-[28px] sm:text-[34px] leading-[1.25] font-normal text-[#171614] text-balance">
+              <div className="space-y-4">
+                <h1 className="font-display text-[32px] sm:text-[42px] leading-[1.2] font-normal text-[#171614] text-balance">
                   {t('emptyTitle')}
                 </h1>
-                <p className="text-[15px] leading-[1.7] text-[#5A554C] max-w-[44ch]">
+                <p className="text-[15px] leading-[1.75] text-[#5A554C] max-w-[44ch]">
                   {t('emptyBody')}
                 </p>
               </div>
@@ -179,11 +187,11 @@ export default function HomePage() {
         </section>
       )}
 
-      {/* Curated Collections (Only rendered when real live categories exist) */}
+      {/* Curated Collections */}
       {categories.length > 0 && (
-        <section className="mx-auto max-w-[1280px] px-4 sm:px-8 py-14 border-t border-[rgba(23,22,20,0.14)]">
+        <section className="mx-auto max-w-[1280px] px-4 sm:px-8 py-16 border-t border-[rgba(23,22,20,0.14)]">
           <div className="flex items-baseline justify-between mb-8">
-            <h2 className="text-[18px] font-normal text-[#171614]">
+            <h2 className="font-display text-[24px] font-normal text-[#171614]">
               {t('collectionsTitle')}
             </h2>
             <Link
@@ -210,16 +218,24 @@ export default function HomePage() {
         </section>
       )}
 
-      {/* Best Sellers / Selected Objects (Only rendered when additional live products exist) */}
-      {secondaryProducts.length > 0 && (
-        <section className="mx-auto max-w-[1280px] px-4 sm:px-8 py-14 border-t border-[rgba(23,22,20,0.14)]">
-          <h2 className="text-[18px] font-normal text-[#171614] mb-10">
-            {t('bestSellersTitle')}
-          </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-14">
-            {secondaryProducts.map((item) => (
+      {/* New Arrivals */}
+      {newArrivals.length > 0 && (
+        <section className="mx-auto max-w-[1280px] px-4 sm:px-8 py-16 border-t border-[rgba(23,22,20,0.14)]">
+          <div className="flex items-baseline justify-between mb-10">
+            <h2 className="font-display text-[24px] font-normal text-[#171614]">
+              {t('newArrivalsTitle')}
+            </h2>
+            <Link
+              href="/collection"
+              className="text-[13px] text-[#785A32] hover:underline"
+            >
+              {t('viewCollection')}
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-12">
+            {newArrivals.map((item) => (
               <Link
-                key={item.id}
+                key={`arr-${item.id}`}
                 href={`/product/${item.slug}`}
                 className="group block space-y-3"
               >
@@ -235,7 +251,7 @@ export default function HomePage() {
                     {item.title[locale]}
                   </h3>
                   <p className="text-[15px] font-semibold text-[#171614] tabular-nums">
-                    {formatMoney(item.priceEgp, currency, locale)}
+                    {formatMoney(item.priceEgp, currency, locale, rates)}
                   </p>
                   <p className="text-[13px] text-[#785A32]">
                     {t('arrivesBy', {
@@ -255,6 +271,65 @@ export default function HomePage() {
           </div>
         </section>
       )}
+
+      {/* Best Sellers / Selected Objects */}
+      {bestSellers.length > 0 && (
+        <section className="mx-auto max-w-[1280px] px-4 sm:px-8 py-16 border-t border-[rgba(23,22,20,0.14)]">
+          <h2 className="font-display text-[24px] font-normal text-[#171614] mb-10">
+            {t('bestSellersTitle')}
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-14">
+            {bestSellers.map((item) => (
+              <Link
+                key={item.id}
+                href={`/product/${item.slug}`}
+                className="group block space-y-3"
+              >
+                <div className="aspect-[4/5] w-full bg-[#EFEAE0] overflow-hidden">
+                  <ResilientImage
+                    src={item.images[0]}
+                    alt={item.title[locale]}
+                    className="w-full h-full object-cover maat-transition group-hover:opacity-95"
+                  />
+                </div>
+                <div className="space-y-1 pt-1">
+                  <h3 className="text-[17px] font-normal text-[#171614]">
+                    {item.title[locale]}
+                  </h3>
+                  <p className="text-[15px] font-semibold text-[#171614] tabular-nums">
+                    {formatMoney(item.priceEgp, currency, locale, rates)}
+                  </p>
+                  <p className="text-[13px] text-[#785A32]">
+                    {t('arrivesBy', {
+                      date: formatArrivalDate(
+                        calculatePromisedDeliveryDate(
+                          item.deliveryMinDays,
+                          item.deliveryMaxDays,
+                          destination,
+                        ),
+                        locale,
+                      ),
+                    })}
+                  </p>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Brand Story & Shortest-Shipping-First Market Order */}
+      <section className="mx-auto max-w-[1280px] px-4 sm:px-8 py-16 border-t border-[rgba(23,22,20,0.14)]">
+        <div className="max-w-2xl space-y-4">
+          <h2 className="font-display text-[26px] font-normal text-[#171614]">
+            {t('storyTitle')}
+          </h2>
+          <p className="text-[15px] leading-[1.85] text-[#5A554C]">
+            {t('storyBody')}
+          </p>
+          <p className="text-[13px] text-[#785A32]">{t('fastestMarkets')}</p>
+        </div>
+      </section>
 
       {/* Shipping & Returns Trust Bar */}
       <section className="mx-auto max-w-[1280px] px-4 sm:px-8 py-14 border-t border-[rgba(23,22,20,0.14)]">

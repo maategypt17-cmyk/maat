@@ -3,19 +3,30 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
+import {
+  CURRENCY_RATES_FROM_EGP,
+  type LiveRatesPayload,
+} from '@/lib/currency';
+import { ServiceWorkerRegistrar } from './ServiceWorkerRegistrar';
 import type {
   CartItem,
   CurrencyCode,
   DestinationCountry,
   Locale,
+  ShippingMethod,
 } from '@/types/maat';
 
 interface StoreContextValue {
   locale: Locale;
   currency: CurrencyCode;
   setCurrency: (currency: CurrencyCode) => void;
+  rates: Record<CurrencyCode, number>;
+  rateSource: 'live_fx' | 'fallback';
+  paymobConnected: boolean;
   destination: DestinationCountry;
   setDestination: (destination: DestinationCountry) => void;
+  shippingMethod: ShippingMethod;
+  setShippingMethod: (method: ShippingMethod) => void;
   cart: CartItem[];
   addToCart: (item: CartItem) => void;
   updateCartQty: (productId: string, variantId: string, qty: number) => void;
@@ -31,6 +42,7 @@ const StoreContext = createContext<StoreContextValue | null>(null);
 const CART_STORAGE_KEY = 'maat_bag_v1';
 const CURRENCY_STORAGE_KEY = 'maat_currency_v1';
 const DESTINATION_STORAGE_KEY = 'maat_destination_v1';
+const SHIPPING_METHOD_STORAGE_KEY = 'maat_ship_method_v1';
 
 export function StoreProvider({
   children,
@@ -41,8 +53,17 @@ export function StoreProvider({
 }) {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [currency, setCurrencyState] = useState<CurrencyCode>('EGP');
+  const [rates, setRates] = useState<Record<CurrencyCode, number>>(
+    CURRENCY_RATES_FROM_EGP,
+  );
+  const [rateSource, setRateSource] = useState<'live_fx' | 'fallback'>(
+    'fallback',
+  );
+  const [paymobConnected, setPaymobConnected] = useState(false);
   const [destination, setDestinationState] =
     useState<DestinationCountry>('EG_CAIRO');
+  const [shippingMethod, setShippingMethodState] =
+    useState<ShippingMethod>('standard');
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
 
@@ -67,13 +88,49 @@ export function StoreProvider({
       ) as DestinationCountry | null;
       if (
         savedDestination &&
-        ['EG_CAIRO', 'EG_OTHER', 'SA', 'AE', 'INTL'].includes(savedDestination)
+        ['EG_CAIRO', 'EG_OTHER', 'AE', 'SA', 'INTL'].includes(savedDestination)
       ) {
         setDestinationState(savedDestination);
+      }
+      const savedMethod = localStorage.getItem(
+        SHIPPING_METHOD_STORAGE_KEY,
+      ) as ShippingMethod | null;
+      if (savedMethod && ['standard', 'express'].includes(savedMethod)) {
+        setShippingMethodState(savedMethod);
       }
     } catch {
       // Ignore storage access failures
     }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/rates')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: LiveRatesPayload | null) => {
+        if (active && data?.rates) {
+          setRates(data.rates);
+          setRateSource(data.source);
+        }
+      })
+      .catch(() => {
+        // Keep fallback rates
+      });
+
+    fetch('/api/payment/status')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { paymobConnected?: boolean } | null) => {
+        if (active && typeof data?.paymobConnected === 'boolean') {
+          setPaymobConnected(data.paymobConnected);
+        }
+      })
+      .catch(() => {
+        // Keep disconnected default
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -106,6 +163,15 @@ export function StoreProvider({
     setDestinationState(next);
     try {
       localStorage.setItem(DESTINATION_STORAGE_KEY, next);
+    } catch {
+      // Ignore
+    }
+  };
+
+  const setShippingMethod = (next: ShippingMethod) => {
+    setShippingMethodState(next);
+    try {
+      localStorage.setItem(SHIPPING_METHOD_STORAGE_KEY, next);
     } catch {
       // Ignore
     }
@@ -163,8 +229,13 @@ export function StoreProvider({
         locale,
         currency,
         setCurrency,
+        rates,
+        rateSource,
+        paymobConnected,
         destination,
         setDestination,
+        shippingMethod,
+        setShippingMethod,
         cart,
         addToCart,
         updateCartQty,
@@ -175,6 +246,7 @@ export function StoreProvider({
         user,
       }}
     >
+      <ServiceWorkerRegistrar />
       {children}
     </StoreContext.Provider>
   );
