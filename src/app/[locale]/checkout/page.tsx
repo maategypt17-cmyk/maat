@@ -14,6 +14,7 @@ import {
   formatArrivalDate,
   isCodEligible,
 } from '@/lib/delivery';
+import { auth } from '@/lib/firebase';
 import type { DestinationCountry } from '@/types/maat';
 
 export default function CheckoutPage() {
@@ -108,6 +109,7 @@ export default function CheckoutPage() {
           governorate,
         },
         paymentMethod: effectivePaymentMethod,
+        customerId: auth.currentUser?.uid,
       });
 
       try {

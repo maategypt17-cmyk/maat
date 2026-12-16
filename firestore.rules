@@ -63,7 +63,7 @@ service cloud.firestore {
         'customer', 'promisedDeliveryDate', 'status', 'idempotencyKey',
         'supplierOrderIds', 'tracking', 'costSnapshot',
         'destinationCountry', 'displayCurrency', 'displayTotal',
-        'shippingMethod', 'phoneLast4'
+        'shippingMethod', 'phoneLast4', 'customerId'
       ])
       && data.orderNumber is string && data.orderNumber.size() >= 6 && data.orderNumber.size() <= 40
       && data.createdAt == request.time
@@ -82,6 +82,7 @@ service cloud.firestore {
       && data.supplierOrderIds is list && data.supplierOrderIds.size() <= 50
       && data.tracking is map
       && data.costSnapshot is map
+      && (!data.keys().hasAny(['customerId']) || data.customerId == null || (data.customerId is string && data.customerId.size() <= 128))
       && data.customer is map
       && data.customer.keys().hasAll(['name', 'phone', 'address', 'city', 'governorate'])
       && data.customer.name is string && data.customer.name.size() >= 2 && data.customer.name.size() <= 120
@@ -173,11 +174,24 @@ service cloud.firestore {
       allow delete: if isAdmin() && isValidId(productId);
     }
 
-    // Orders contain PII: write-once create from checkout, read/update admin-only
+    // Customer profile & addresses
+    match /customers/{userId} {
+      allow get, list: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow create, update: if isSignedIn() && request.auth.uid == userId;
+      allow delete: if isAdmin();
+
+      match /addresses/{addressId} {
+        allow get, list: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+        allow create, update, delete: if isSignedIn() && request.auth.uid == userId && isValidId(addressId);
+      }
+    }
+
+    // Orders contain PII: write-once create from checkout, read own orders for signed-in customer, admin-only management
     match /orders/{orderId} {
-      allow get: if isAdmin() && isValidId(orderId);
-      allow list: if isAdmin();
-      allow create: if isValidId(orderId) && isValidOrderCreate(incoming());
+      allow get: if isAdmin() || (isSignedIn() && resource.data.customerId == request.auth.uid);
+      allow list: if isAdmin() || (isSignedIn() && resource.data.customerId == request.auth.uid);
+      allow create: if isValidId(orderId) && isValidOrderCreate(incoming())
+        && (!incoming().keys().hasAny(['customerId']) || incoming().customerId == null || (isSignedIn() && incoming().customerId == request.auth.uid));
       allow update: if isAdmin()
         && isValidId(orderId)
         && isValidOrderUpdate(incoming())
@@ -186,7 +200,7 @@ service cloud.firestore {
       allow delete: if false;
 
       match /events/{eventId} {
-        allow get, list: if isAdmin();
+        allow get, list: if isAdmin() || (isSignedIn() && get(/databases/$(database)/documents/orders/$(orderId)).data.customerId == request.auth.uid);
         allow create: if isValidId(eventId)
           && isValidOrderEvent(incoming())
           && (isAdmin() || (incoming().from == 'none' && incoming().to == 'placed' && existsAfter(/databases/$(database)/documents/orders/$(orderId))));

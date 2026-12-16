@@ -164,6 +164,7 @@ export interface PlaceOrderInput {
   items: CartItem[];
   customer: OrderCustomer;
   paymentMethod: 'cod' | 'card';
+  customerId?: string;
 }
 
 export interface PlaceOrderResult {
@@ -216,6 +217,7 @@ export async function createOrderAtomic(
     destinationCountry: input.destinationCountry,
     shippingMethod,
     phoneLast4,
+    customerId: input.customerId ?? null,
     items: input.items.map((item) => ({
       productId: item.productId,
       variantId: item.variantId,
@@ -812,5 +814,217 @@ export async function adminListRuleChanges(): Promise<RuleChange[]> {
     }));
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, 'rule_changes');
+  }
+}
+
+export interface CustomerProfile {
+  uid: string;
+  email: string;
+  name: string;
+  phone: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface CustomerAddress {
+  id: string;
+  name: string;
+  phone: string;
+  address: string;
+  city: string;
+  governorate: string;
+  isDefault: boolean;
+  createdAt?: string;
+}
+
+export async function getCustomerProfile(
+  uid: string,
+): Promise<CustomerProfile | null> {
+  try {
+    const snap = await getDoc(doc(db, 'customers', uid));
+    if (!snap.exists()) return null;
+    const d = snap.data();
+    return {
+      uid,
+      email: String(d.email ?? ''),
+      name: String(d.name ?? ''),
+      phone: String(d.phone ?? ''),
+      createdAt: serializeTimestamp(d.createdAt),
+      updatedAt: serializeTimestamp(d.updatedAt),
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, `customers/${uid}`);
+  }
+}
+
+export async function saveCustomerProfile(
+  uid: string,
+  data: { email: string; name: string; phone: string },
+): Promise<void> {
+  try {
+    await setDoc(
+      doc(db, 'customers', uid),
+      {
+        uid,
+        email: data.email.trim(),
+        name: data.name.trim(),
+        phone: data.phone.trim(),
+        updatedAt: serverTimestamp(),
+        createdAt: serverTimestamp(),
+      },
+      { merge: true },
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `customers/${uid}`);
+  }
+}
+
+export async function listCustomerAddresses(
+  uid: string,
+): Promise<CustomerAddress[]> {
+  try {
+    const snap = await getDocs(collection(db, 'customers', uid, 'addresses'));
+    return snap.docs.map((d) => {
+      const data = d.data();
+      return {
+        id: d.id,
+        name: String(data.name ?? ''),
+        phone: String(data.phone ?? ''),
+        address: String(data.address ?? ''),
+        city: String(data.city ?? ''),
+        governorate: String(data.governorate ?? ''),
+        isDefault: Boolean(data.isDefault ?? false),
+        createdAt: serializeTimestamp(data.createdAt),
+      };
+    });
+  } catch (error) {
+    handleFirestoreError(
+      error,
+      OperationType.LIST,
+      `customers/${uid}/addresses`,
+    );
+  }
+}
+
+export async function saveCustomerAddress(
+  uid: string,
+  addr: Omit<CustomerAddress, 'id' | 'createdAt'> & { id?: string },
+): Promise<string> {
+  const addressId = addr.id?.trim() || `addr-${Date.now()}`;
+  try {
+    if (addr.isDefault) {
+      const existing = await listCustomerAddresses(uid);
+      for (const ex of existing) {
+        if (ex.isDefault && ex.id !== addressId) {
+          await setDoc(
+            doc(db, 'customers', uid, 'addresses', ex.id),
+            { isDefault: false },
+            { merge: true },
+          );
+        }
+      }
+    }
+    await setDoc(
+      doc(db, 'customers', uid, 'addresses', addressId),
+      {
+        name: addr.name.trim(),
+        phone: addr.phone.trim(),
+        address: addr.address.trim(),
+        city: addr.city.trim(),
+        governorate: addr.governorate.trim(),
+        isDefault: Boolean(addr.isDefault),
+        createdAt: addr.id ? undefined : serverTimestamp(),
+      },
+      { merge: true },
+    );
+    return addressId;
+  } catch (error) {
+    handleFirestoreError(
+      error,
+      OperationType.WRITE,
+      `customers/${uid}/addresses/${addressId}`,
+    );
+  }
+}
+
+export async function deleteCustomerAddress(
+  uid: string,
+  addressId: string,
+): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'customers', uid, 'addresses', addressId));
+  } catch (error) {
+    handleFirestoreError(
+      error,
+      OperationType.DELETE,
+      `customers/${uid}/addresses/${addressId}`,
+    );
+  }
+}
+
+export async function listCustomerOrders(uid: string): Promise<Order[]> {
+  try {
+    const q = query(
+      collection(db, 'orders'),
+      where('customerId', '==', uid),
+      orderBy('createdAt', 'desc'),
+      limit(50),
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => {
+      const data = d.data() as Record<string, unknown>;
+      const customer = (data.customer as OrderCustomer) ?? {
+        name: '',
+        phone: '',
+        address: '',
+        city: '',
+        governorate: '',
+      };
+      return {
+        id: d.id,
+        orderNumber: String(data.orderNumber ?? d.id),
+        createdAt: serializeTimestamp(data.createdAt),
+        locale: (data.locale as Locale) ?? 'ar',
+        currency: 'EGP',
+        displayCurrency: data.displayCurrency as CurrencyCode | undefined,
+        displayTotal:
+          typeof data.displayTotal === 'number' ? data.displayTotal : undefined,
+        destinationCountry: data.destinationCountry as
+          | DestinationCountry
+          | undefined,
+        shippingMethod: (data.shippingMethod as ShippingMethod) ?? 'standard',
+        phoneLast4:
+          typeof data.phoneLast4 === 'string'
+            ? data.phoneLast4
+            : extractPhoneLast4(customer.phone || ''),
+        items: Array.isArray(data.items) ? (data.items as Order['items']) : [],
+        subtotal: Number(data.subtotal ?? 0),
+        shipping: Number(data.shipping ?? 0),
+        codFee: Number(data.codFee ?? 0),
+        total: Number(data.total ?? 0),
+        paymentMethod: (data.paymentMethod as 'cod' | 'card') ?? 'cod',
+        paymentStatus: String(data.paymentStatus ?? 'pending'),
+        customer,
+        promisedDeliveryDate: String(data.promisedDeliveryDate ?? ''),
+        status: (data.status as OrderStatus) ?? 'placed',
+        idempotencyKey: String(data.idempotencyKey ?? d.id),
+        supplierOrderIds: Array.isArray(data.supplierOrderIds)
+          ? data.supplierOrderIds.map(String)
+          : [],
+        tracking: (data.tracking as Order['tracking']) ?? {
+          carrier: '',
+          number: '',
+          url: '',
+        },
+        costSnapshot: (data.costSnapshot as Order['costSnapshot']) ?? {
+          unitCostUsd: 0,
+          shipCostUsd: 0,
+          gatewayFeeEgp: 0,
+          codFeeEgp: 0,
+        },
+      };
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'orders');
   }
 }

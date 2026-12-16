@@ -162,4 +162,220 @@ test.describe('MAAT Storefront & API Verification', () => {
       expect(res.status(), `Expected 401 for unauthenticated ${ep}`).toBe(401);
     }
   });
+
+  test('InstallButton shows on beforeinstallprompt, handles dismiss vs accept, and has zero overlap at 320/390/768/1280px', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      (window as unknown as Record<string, unknown>).__installPromptOutcome =
+        'dismissed';
+      (window as unknown as Record<string, unknown>).__installPromptCalls = 0;
+    });
+
+    // Desktop viewports: 768px and 1280px (button visible next to bag)
+    for (const vp of [
+      { width: 768, height: 1024 },
+      { width: 1280, height: 800 },
+    ]) {
+      await page.setViewportSize(vp);
+      await page.goto(`${BASE}/ar`, { waitUntil: 'domcontentloaded' });
+      await expect(page.locator('h1')).toBeVisible({ timeout: 25000 });
+
+      await page.evaluate(() => {
+        const ev = new Event('beforeinstallprompt', { cancelable: true });
+        (ev as unknown as { prompt: () => Promise<void> }).prompt = async () => {
+          (window as unknown as Record<string, number>).__installPromptCalls += 1;
+        };
+        Object.defineProperty(ev, 'userChoice', {
+          get: () =>
+            Promise.resolve({
+              outcome:
+                (window as unknown as Record<string, string>)
+                  .__installPromptOutcome || 'dismissed',
+              platform: 'web',
+            }),
+        });
+        window.dispatchEvent(ev);
+      });
+
+      const btn = page.locator('header [data-testid="pwa-install-button"]').first();
+      await expect(btn).toBeVisible();
+      await expect(btn).toContainText('تثبيت التطبيق');
+      expect(await btn.getAttribute('aria-label')).toBe('تثبيت التطبيق');
+
+      // Check zero horizontal overflow & zero overlap among visible header items
+      const overlapCount = await page.evaluate(() => {
+        const items = Array.from(
+          document.querySelectorAll('header a, header button, header select'),
+        )
+          .map((el) => el.getBoundingClientRect())
+          .filter((r) => r.width > 0 && r.height > 0);
+        let overlaps = 0;
+        for (let i = 0; i < items.length; i++) {
+          for (let j = i + 1; j < items.length; j++) {
+            const a = items[i];
+            const b = items[j];
+            const intersect = !(
+              a.right <= b.left + 0.5 ||
+              b.right <= a.left + 0.5 ||
+              a.bottom <= b.top + 0.5 ||
+              b.bottom <= a.top + 0.5
+            );
+            if (intersect) overlaps++;
+          }
+        }
+        return overlaps;
+      });
+      expect(overlapCount).toBe(0);
+      expect(
+        await page.evaluate(
+          () =>
+            document.documentElement.scrollWidth <=
+            document.documentElement.clientWidth,
+        ),
+      ).toBe(true);
+    }
+
+    // Dismiss stays visible, accept hides button
+    const desktopBtn = page
+      .locator('header [data-testid="pwa-install-button"]')
+      .first();
+    await desktopBtn.click();
+    await expect(desktopBtn).toBeVisible();
+
+    await page.evaluate(() => {
+      (window as unknown as Record<string, unknown>).__installPromptOutcome =
+        'accepted';
+    });
+    await desktopBtn.click();
+    await expect(desktopBtn).toBeHidden();
+
+    // Mobile viewports: 320px and 390px inside mobile drawer
+    for (const vp of [
+      { width: 320, height: 640 },
+      { width: 390, height: 844 },
+    ]) {
+      await page.setViewportSize(vp);
+      await page.goto(`${BASE}/en`, { waitUntil: 'domcontentloaded' });
+      await expect(page.locator('h1')).toBeVisible({ timeout: 25000 });
+
+      await page.evaluate(() => {
+        const ev = new Event('beforeinstallprompt', { cancelable: true });
+        (ev as unknown as { prompt: () => Promise<void> }).prompt = async () => {};
+        Object.defineProperty(ev, 'userChoice', {
+          value: Promise.resolve({ outcome: 'dismissed', platform: 'web' }),
+        });
+        window.dispatchEvent(ev);
+      });
+
+      const menuBtn = page.locator('button[aria-controls="mobile-nav-drawer"]');
+      await expect(menuBtn).toBeVisible();
+      await menuBtn.click();
+
+      const drawerBtn = page.locator(
+        '#mobile-nav-drawer [data-testid="pwa-install-button"]',
+      );
+      await expect(drawerBtn).toBeVisible();
+      await expect(drawerBtn).toContainText('Install app');
+      expect(await drawerBtn.getAttribute('aria-label')).toBe('Install app');
+
+      const overflow = await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth >
+          document.documentElement.clientWidth,
+      );
+      expect(overflow).toBe(false);
+    }
+  });
+
+  test('InstallButton stays hidden when app is already installed (display-mode: standalone or navigator.standalone)', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const origMatchMedia = window.matchMedia.bind(window);
+      window.matchMedia = (query: string) => {
+        if (query === '(display-mode: standalone)') {
+          return {
+            matches: true,
+            media: query,
+            onchange: null,
+            addListener: () => {},
+            removeListener: () => {},
+            addEventListener: () => {},
+            removeEventListener: () => {},
+            dispatchEvent: () => false,
+          } as MediaQueryList;
+        }
+        return origMatchMedia(query);
+      };
+    });
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(`${BASE}/ar`, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('h1')).toBeVisible({ timeout: 25000 });
+
+    await page.evaluate(() => {
+      const ev = new Event('beforeinstallprompt', { cancelable: true });
+      window.dispatchEvent(ev);
+    });
+
+    await expect(
+      page.locator('[data-testid="pwa-install-button"]'),
+    ).toHaveCount(0);
+  });
+
+  test('iOS Safari opens dismissible Share/Add to Home Screen sheet in RTL and LTR', async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      userAgent:
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1',
+      viewport: { width: 390, height: 844 },
+    });
+    const page = await context.newPage();
+
+    // Arabic RTL
+    await page.goto(`${BASE}/ar`, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('h1')).toBeVisible({ timeout: 25000 });
+    await page.locator('button[aria-controls="mobile-nav-drawer"]').click();
+    const arInstall = page.locator(
+      '#mobile-nav-drawer [data-testid="pwa-install-button"]',
+    );
+    await expect(arInstall).toBeVisible();
+    await arInstall.click();
+
+    const arSheet = page.locator('[data-testid="ios-install-sheet"]');
+    await expect(arSheet).toBeVisible();
+    expect(await arSheet.getAttribute('dir')).toBe('rtl');
+    await expect(arSheet).toContainText(
+      'اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية»',
+    );
+    await arSheet.locator('button', { hasText: 'إغلاق' }).click();
+    await expect(arSheet).toBeHidden();
+
+    // English LTR
+    await page.goto(`${BASE}/en`, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('h1')).toBeVisible({ timeout: 25000 });
+    await page.locator('button[aria-controls="mobile-nav-drawer"]').click();
+    const enInstall = page.locator(
+      '#mobile-nav-drawer [data-testid="pwa-install-button"]',
+    );
+    await enInstall.click();
+
+    const enSheet = page.locator('[data-testid="ios-install-sheet"]');
+    await expect(enSheet).toBeVisible();
+    expect(await enSheet.getAttribute('dir')).toBe('ltr');
+    await expect(enSheet).toContainText('Add to Home Screen');
+
+    await context.close();
+  });
+
+  test('/account renders the signed-out card when signed out', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(`${BASE}/en/account`, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('h1', { hasText: 'Account' })).toBeVisible({ timeout: 25000 });
+    await expect(page.locator('button', { hasText: 'Continue with Google' })).toBeVisible();
+    await expect(page.locator('input[type="email"]')).toBeVisible();
+    await expect(page.locator('button', { hasText: 'Send sign-in link' })).toBeVisible();
+  });
 });
