@@ -6,3 +6,9 @@ coverage/
 *.log
 .env*
 !.env.example
+
+screenshots/
+test-results/
+.next/
+tsconfig.tsbuildinfo
+.aistudio/

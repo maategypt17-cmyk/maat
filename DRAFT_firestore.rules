@@ -1,54 +1,242 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Global safety net: deny all client reads and writes.
-    // All Firestore access is performed exclusively server-side via firebase-admin.
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'maategypt17@gmail.com';
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll([
+        'slug', 'title', 'description', 'priceEgp', 'images', 'variants',
+        'deliveryMinDays', 'deliveryMaxDays', 'offerId', 'status'
+      ])
+      && data.keys().hasOnly([
+        'slug', 'title', 'description', 'category', 'priceEgp', 'images', 'variants',
+        'deliveryMinDays', 'deliveryMaxDays', 'offerId', 'status',
+        'material', 'dimensions', 'boxContents', 'reviews', 'featuredRank',
+        'createdAt', 'updatedAt'
+      ])
+      && data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 140
+      && data.title is map && data.title.keys().hasAll(['ar', 'en'])
+      && data.title.ar is string && data.title.ar.size() >= 1 && data.title.ar.size() <= 200
+      && data.title.en is string && data.title.en.size() >= 1 && data.title.en.size() <= 200
+      && data.description is map && data.description.keys().hasAll(['ar', 'en'])
+      && data.description.ar is string && data.description.ar.size() <= 4000
+      && data.description.en is string && data.description.en.size() <= 4000
+      && data.priceEgp is number && data.priceEgp > 0 && data.priceEgp <= 1000000
+      && data.images is list && data.images.size() <= 12
+      && data.variants is list && data.variants.size() <= 30
+      && data.deliveryMinDays is number && data.deliveryMinDays >= 1 && data.deliveryMinDays <= 90
+      && data.deliveryMaxDays is number && data.deliveryMaxDays >= data.deliveryMinDays && data.deliveryMaxDays <= 120
+      && data.offerId is string && data.offerId.size() <= 128
+      && data.status in ['draft', 'live', 'archived'];
+    }
+
+    function isValidOrderCreate(data) {
+      return data.keys().hasAll([
+        'orderNumber', 'createdAt', 'locale', 'currency', 'items', 'subtotal',
+        'shipping', 'codFee', 'total', 'paymentMethod', 'paymentStatus',
+        'customer', 'promisedDeliveryDate', 'status', 'idempotencyKey',
+        'supplierOrderIds', 'tracking', 'costSnapshot'
+      ])
+      && data.keys().hasOnly([
+        'orderNumber', 'createdAt', 'locale', 'currency', 'items', 'subtotal',
+        'shipping', 'codFee', 'total', 'paymentMethod', 'paymentStatus',
+        'customer', 'promisedDeliveryDate', 'status', 'idempotencyKey',
+        'supplierOrderIds', 'tracking', 'costSnapshot',
+        'destinationCountry', 'displayCurrency', 'displayTotal'
+      ])
+      && data.orderNumber is string && data.orderNumber.size() >= 6 && data.orderNumber.size() <= 40
+      && data.createdAt == request.time
+      && data.locale in ['ar', 'en']
+      && data.currency == 'EGP'
+      && data.items is list && data.items.size() >= 1 && data.items.size() <= 50
+      && data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 5000000
+      && data.shipping is number && data.shipping >= 0 && data.shipping <= 50000
+      && data.codFee is number && data.codFee >= 0 && data.codFee <= 10000
+      && data.total is number && data.total > 0 && data.total <= 5000000
+      && data.paymentMethod in ['cod', 'card']
+      && data.paymentStatus == 'pending'
+      && data.status == 'placed'
+      && data.idempotencyKey is string && data.idempotencyKey.size() >= 8 && data.idempotencyKey.size() <= 128
+      && data.promisedDeliveryDate is string && data.promisedDeliveryDate.size() >= 10 && data.promisedDeliveryDate.size() <= 40
+      && data.supplierOrderIds is list && data.supplierOrderIds.size() <= 50
+      && data.tracking is map
+      && data.costSnapshot is map
+      && data.customer is map
+      && data.customer.keys().hasAll(['name', 'phone', 'address', 'city', 'governorate'])
+      && data.customer.name is string && data.customer.name.size() >= 2 && data.customer.name.size() <= 120
+      && data.customer.phone is string && data.customer.phone.size() >= 6 && data.customer.phone.size() <= 40
+      && data.customer.address is string && data.customer.address.size() >= 4 && data.customer.address.size() <= 400
+      && data.customer.city is string && data.customer.city.size() >= 1 && data.customer.city.size() <= 100
+      && data.customer.governorate is string && data.customer.governorate.size() >= 1 && data.customer.governorate.size() <= 100;
+    }
+
+    function isValidOrderUpdate(data) {
+      return data.keys().hasAll([
+        'orderNumber', 'createdAt', 'locale', 'currency', 'items', 'subtotal',
+        'shipping', 'codFee', 'total', 'paymentMethod', 'paymentStatus',
+        'customer', 'promisedDeliveryDate', 'status', 'idempotencyKey',
+        'supplierOrderIds', 'tracking', 'costSnapshot'
+      ])
+      && data.status in ['placed', 'sourcing', 'ordered', 'shipped', 'delivered', 'rto', 'cancelled', 'refunded', 'disputed']
+      && data.paymentStatus is string && data.paymentStatus.size() <= 40;
+    }
+
+    function isValidOrderEvent(data) {
+      return data.keys().hasAll(['at', 'from', 'to', 'actor', 'note'])
+      && data.keys().hasOnly(['at', 'from', 'to', 'actor', 'note'])
+      && data.at is string && data.at.size() <= 40
+      && data.from is string && data.from.size() <= 40
+      && data.to is string && data.to.size() <= 40
+      && data.actor is string && data.actor.size() <= 120
+      && data.note is string && data.note.size() <= 500;
+    }
+
+    function isValidOrderTracking(data) {
+      return data.keys().hasAll([
+        'orderNumber', 'orderId', 'status', 'paymentStatus', 'paymentMethod',
+        'promisedDeliveryDate', 'destinationCountry', 'carrier', 'trackingNumber',
+        'trackingUrl', 'createdAt', 'updatedAt', 'events'
+      ])
+      && data.keys().hasOnly([
+        'orderNumber', 'orderId', 'status', 'paymentStatus', 'paymentMethod',
+        'promisedDeliveryDate', 'destinationCountry', 'carrier', 'trackingNumber',
+        'trackingUrl', 'createdAt', 'updatedAt', 'events'
+      ])
+      && data.orderNumber is string && data.orderNumber.size() >= 6 && data.orderNumber.size() <= 40
+      && data.orderId is string && data.orderId.size() >= 8 && data.orderId.size() <= 128
+      && data.status in ['placed', 'sourcing', 'ordered', 'shipped', 'delivered', 'rto', 'cancelled', 'refunded', 'disputed']
+      && data.paymentStatus is string && data.paymentStatus.size() <= 40
+      && data.paymentMethod in ['cod', 'card']
+      && data.promisedDeliveryDate is string && data.promisedDeliveryDate.size() <= 40
+      && data.destinationCountry is string && data.destinationCountry.size() <= 60
+      && data.carrier is string && data.carrier.size() <= 80
+      && data.trackingNumber is string && data.trackingNumber.size() <= 128
+      && data.trackingUrl is string && data.trackingUrl.size() <= 500
+      && data.events is list && data.events.size() <= 50;
+    }
+
+    function isValidDemandCreate(data) {
+      return data.keys().hasAll([
+        'title', 'category', 'notes', 'destinationCountry', 'budgetEgp', 'contact', 'locale', 'status', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'title', 'category', 'notes', 'destinationCountry', 'budgetEgp', 'contact', 'referenceUrl', 'locale', 'status', 'createdAt'
+      ])
+      && data.title is string && data.title.size() >= 2 && data.title.size() <= 200
+      && data.category is string && data.category.size() >= 1 && data.category.size() <= 100
+      && data.notes is string && data.notes.size() >= 4 && data.notes.size() <= 2000
+      && data.destinationCountry is string && data.destinationCountry.size() >= 2 && data.destinationCountry.size() <= 60
+      && data.budgetEgp is number && data.budgetEgp >= 0 && data.budgetEgp <= 1000000
+      && data.contact is string && data.contact.size() >= 4 && data.contact.size() <= 160
+      && data.locale in ['ar', 'en']
+      && data.status == 'open'
+      && data.createdAt == request.time;
+    }
+
+    // Default deny catch-all
     match /{document=**} {
       allow read, write: if false;
     }
 
-    match /settings/guardrails {
-      allow read, write: if false;
+    // Startup connection test document
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
     }
 
-    match /suppliers/{supplierId} {
-      allow read, write: if false;
-    }
-
-    match /offers/{offerId} {
-      allow read, write: if false;
-    }
-
+    // Live products readable publicly; drafts & writes admin-only
     match /products/{productId} {
-      allow read, write: if false;
+      allow get: if isValidId(productId) && (existing().status == 'live' || isAdmin());
+      allow list: if existing().status == 'live' || isAdmin();
+      allow create, update: if isAdmin() && isValidId(productId) && isValidProduct(incoming());
+      allow delete: if isAdmin() && isValidId(productId);
     }
 
+    // Orders contain PII: write-once create from checkout, read/update admin-only
     match /orders/{orderId} {
-      allow read, write: if false;
+      allow get: if isAdmin() && isValidId(orderId);
+      allow list: if isAdmin();
+      allow create: if isValidId(orderId) && isValidOrderCreate(incoming());
+      allow update: if isAdmin()
+        && isValidId(orderId)
+        && isValidOrderUpdate(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().idempotencyKey == existing().idempotencyKey;
+      allow delete: if false;
 
       match /events/{eventId} {
-        allow read, write: if false;
+        allow get, list: if isAdmin();
+        allow create: if isValidId(eventId)
+          && isValidOrderEvent(incoming())
+          && (isAdmin() || (incoming().from == 'none' && incoming().to == 'placed' && existsAfter(/databases/$(database)/documents/orders/$(orderId))));
+        allow update, delete: if false;
       }
     }
 
+    // Public-safe non-PII tracking projection: single-doc get by exact orderNumber, no list scraping
+    match /order_tracking/{orderNumber} {
+      allow get: if isValidId(orderNumber);
+      allow list: if isAdmin();
+      allow create: if isValidId(orderNumber)
+        && isValidOrderTracking(incoming())
+        && incoming().status == 'placed'
+        && existsAfter(/databases/$(database)/documents/orders/$(incoming().orderId));
+      allow update: if isAdmin() && isValidId(orderNumber) && isValidOrderTracking(incoming());
+      allow delete: if false;
+    }
+
+    // Customer bespoke sourcing requests
+    match /demands/{demandId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(demandId) && isValidDemandCreate(incoming());
+      allow update: if isAdmin() && isValidId(demandId) && incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(demandId);
+    }
+
+    // Back-office & engine collections: admin-only
+    match /settings/{docId} {
+      allow read, write: if isAdmin();
+    }
+    match /suppliers/{supplierId} {
+      allow read, write: if isAdmin();
+    }
+    match /offers/{offerId} {
+      allow read, write: if isAdmin();
+    }
     match /supplier_orders/{supplierOrderId} {
-      allow read, write: if false;
+      allow read, write: if isAdmin();
     }
-
     match /tracking_events/{trackingEventId} {
-      allow read, write: if false;
+      allow read, write: if isAdmin();
     }
-
     match /ledger_entries/{ledgerEntryId} {
-      allow read, write: if false;
+      allow read, write: if isAdmin();
     }
-
     match /escalations/{escalationId} {
-      allow read, write: if false;
+      allow read, write: if isAdmin();
     }
-
     match /audit_log/{auditLogId} {
-      allow read, write: if false;
+      allow read, write: if isAdmin();
     }
   }
 }
