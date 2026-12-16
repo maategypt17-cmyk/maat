@@ -1,0 +1,232 @@
+{
+  "entities": {
+    "Guardrails": {
+      "title": "Guardrails",
+      "description": "Operational safety limits and mode configuration for the storefront and engine.",
+      "type": "object",
+      "properties": {
+        "dailyCapUsd": { "type": "number" },
+        "perOrderCapUsd": { "type": "number" },
+        "autoRefundMaxEgp": { "type": "number" },
+        "marginFloorPct": { "type": "number" },
+        "adTestDailyUsd": { "type": "number" },
+        "killWindowDays": { "type": "array" },
+        "scaleStepPct": { "type": "array" },
+        "mode": { "type": "string", "enum": ["dry_run", "supervised", "autonomous"] },
+        "halt": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["dailyCapUsd", "perOrderCapUsd", "autoRefundMaxEgp", "marginFloorPct", "adTestDailyUsd", "killWindowDays", "scaleStepPct", "mode", "halt", "updatedAt"]
+    },
+    "Supplier": {
+      "title": "Supplier",
+      "description": "Whitelisted merchandise supplier record.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 200 },
+        "country": { "type": "string", "maxLength": 100 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "whitelisted": { "type": "boolean" },
+        "leadTimeDays": { "type": "number" },
+        "returnWindowDays": { "type": "number" },
+        "paymentTerms": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "country", "phone", "whitelisted", "leadTimeDays", "returnWindowDays", "paymentTerms", "createdAt"]
+    },
+    "Offer": {
+      "title": "Offer",
+      "description": "Evaluated product sourcing offer with cost and margin targets.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 200 },
+        "category": { "type": "string", "maxLength": 100 },
+        "supplierId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "unitCostUsd": { "type": "number" },
+        "shipCostUsd": { "type": "number" },
+        "targetPriceEgp": { "type": "number" },
+        "status": { "type": "string", "enum": ["candidate", "testing", "live", "killed"] },
+        "evidence": { "type": "array" }
+      },
+      "required": ["title", "category", "supplierId", "unitCostUsd", "shipCostUsd", "targetPriceEgp", "status", "evidence"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Storefront catalog item linked to an offer and delivery window.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "maxLength": 140, "pattern": "^[a-z0-9\\-]+$" },
+        "title": { "type": "object" },
+        "description": { "type": "object" },
+        "priceEgp": { "type": "number" },
+        "images": { "type": "array" },
+        "variants": { "type": "array" },
+        "deliveryMinDays": { "type": "number" },
+        "deliveryMaxDays": { "type": "number" },
+        "offerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "status": { "type": "string", "enum": ["draft", "live", "archived"] }
+      },
+      "required": ["slug", "title", "description", "priceEgp", "images", "variants", "deliveryMinDays", "deliveryMaxDays", "offerId", "status"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer order created idempotently with promised delivery date and cost snapshot.",
+      "type": "object",
+      "properties": {
+        "createdAt": { "type": "string", "format": "date-time" },
+        "locale": { "type": "string", "enum": ["ar", "en"] },
+        "currency": { "type": "string", "enum": ["EGP"] },
+        "items": { "type": "array" },
+        "subtotal": { "type": "number" },
+        "shipping": { "type": "number" },
+        "codFee": { "type": "number" },
+        "total": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["cod", "card"] },
+        "paymentStatus": { "type": "string", "maxLength": 40 },
+        "customer": { "type": "object" },
+        "promisedDeliveryDate": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["placed", "sourcing", "ordered", "shipped", "delivered", "rto", "cancelled", "refunded", "disputed"] },
+        "idempotencyKey": { "type": "string", "maxLength": 128 },
+        "supplierOrderIds": { "type": "array" },
+        "tracking": { "type": "object" },
+        "costSnapshot": { "type": "object" }
+      },
+      "required": ["createdAt", "locale", "currency", "items", "subtotal", "shipping", "codFee", "total", "paymentMethod", "paymentStatus", "customer", "promisedDeliveryDate", "status", "idempotencyKey", "supplierOrderIds", "tracking", "costSnapshot"]
+    },
+    "OrderEvent": {
+      "title": "OrderEvent",
+      "description": "Audit trail of order state transitions.",
+      "type": "object",
+      "properties": {
+        "at": { "type": "string", "format": "date-time" },
+        "from": { "type": "string", "maxLength": 40 },
+        "to": { "type": "string", "maxLength": 40 },
+        "actor": { "type": "string", "maxLength": 120 },
+        "note": { "type": "string", "maxLength": 500 }
+      },
+      "required": ["at", "from", "to", "actor", "note"]
+    },
+    "SupplierOrder": {
+      "title": "SupplierOrder",
+      "description": "Fulfillment order placed with supplier.",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "maxLength": 128 },
+        "supplierId": { "type": "string", "maxLength": 128 },
+        "placedAt": { "type": "string", "format": "date-time" },
+        "costUsd": { "type": "number" },
+        "status": { "type": "string", "maxLength": 40 },
+        "trackingNumber": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["orderId", "supplierId", "placedAt", "costUsd", "status", "trackingNumber"]
+    },
+    "TrackingEvent": {
+      "title": "TrackingEvent",
+      "description": "Courier tracking webhook event.",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "maxLength": 128 },
+        "carrier": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "maxLength": 80 },
+        "at": { "type": "string", "format": "date-time" },
+        "raw": { "type": "object" }
+      },
+      "required": ["orderId", "carrier", "status", "at", "raw"]
+    },
+    "LedgerEntry": {
+      "title": "LedgerEntry",
+      "description": "Financial ledger record.",
+      "type": "object",
+      "properties": {
+        "at": { "type": "string", "format": "date-time" },
+        "kind": { "type": "string", "enum": ["ad", "supplier", "refund", "courier", "gateway", "other"] },
+        "direction": { "type": "string", "enum": ["out", "in"] },
+        "amount": { "type": "number" },
+        "currency": { "type": "string", "maxLength": 12 },
+        "usdEquivalent": { "type": "number" },
+        "orderId": { "type": "string", "maxLength": 128 },
+        "offerId": { "type": "string", "maxLength": 128 },
+        "campaignId": { "type": "string", "maxLength": 128 },
+        "actor": { "type": "string", "enum": ["system", "human"] },
+        "approvalId": { "type": "string", "maxLength": 128 },
+        "note": { "type": "string", "maxLength": 500 }
+      },
+      "required": ["at", "kind", "direction", "amount", "currency", "usdEquivalent", "actor", "note"]
+    },
+    "Escalation": {
+      "title": "Escalation",
+      "description": "Human approval escalation record.",
+      "type": "object",
+      "properties": {
+        "createdAt": { "type": "string", "format": "date-time" },
+        "reason": { "type": "string", "maxLength": 300 },
+        "subject": { "type": "object" },
+        "detail": { "type": "string", "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["open", "approved", "rejected"] },
+        "decidedBy": { "type": "string", "maxLength": 160 },
+        "decidedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["createdAt", "reason", "subject", "detail", "status"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable admin/system action log.",
+      "type": "object",
+      "properties": {
+        "at": { "type": "string", "format": "date-time" },
+        "actor": { "type": "string", "maxLength": 160 },
+        "action": { "type": "string", "maxLength": 120 },
+        "subject": { "type": "string", "maxLength": 200 },
+        "before": { "type": "object" },
+        "after": { "type": "object" }
+      },
+      "required": ["at", "actor", "action", "subject"]
+    }
+  },
+  "firestore": {
+    "/settings/guardrails": {
+      "schema": { "$ref": "#/entities/Guardrails" },
+      "description": "Global operational guardrails document (server-only access)."
+    },
+    "/suppliers/{supplierId}": {
+      "schema": { "$ref": "#/entities/Supplier" },
+      "description": "Supplier records (server-only access)."
+    },
+    "/offers/{offerId}": {
+      "schema": { "$ref": "#/entities/Offer" },
+      "description": "Sourcing offers (server-only access)."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Storefront products (server-only access)."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer orders containing PII and costSnapshot (server-only access)."
+    },
+    "/orders/{orderId}/events/{eventId}": {
+      "schema": { "$ref": "#/entities/OrderEvent" },
+      "description": "Order lifecycle events subcollection (server-only access)."
+    },
+    "/supplier_orders/{supplierOrderId}": {
+      "schema": { "$ref": "#/entities/SupplierOrder" },
+      "description": "Supplier fulfillment orders (server-only access)."
+    },
+    "/tracking_events/{trackingEventId}": {
+      "schema": { "$ref": "#/entities/TrackingEvent" },
+      "description": "Courier tracking events (server-only access)."
+    },
+    "/ledger_entries/{ledgerEntryId}": {
+      "schema": { "$ref": "#/entities/LedgerEntry" },
+      "description": "Financial ledger entries (server-only access)."
+    },
+    "/escalations/{escalationId}": {
+      "schema": { "$ref": "#/entities/Escalation" },
+      "description": "Operator escalations (server-only access)."
+    },
+    "/audit_log/{auditLogId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Audit log records (server-only access)."
+    }
+  }
+}

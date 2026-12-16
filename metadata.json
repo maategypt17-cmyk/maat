@@ -1,0 +1,6 @@
+{
+  "name": "MAAT (ماعت)",
+  "description": "Calm, exact luxury storefront for curated objects in Egypt — demand-first, bilingual Arabic and English.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

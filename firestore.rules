@@ -1,0 +1,54 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny all client reads and writes.
+    // All Firestore access is performed exclusively server-side via firebase-admin.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    match /settings/guardrails {
+      allow read, write: if false;
+    }
+
+    match /suppliers/{supplierId} {
+      allow read, write: if false;
+    }
+
+    match /offers/{offerId} {
+      allow read, write: if false;
+    }
+
+    match /products/{productId} {
+      allow read, write: if false;
+    }
+
+    match /orders/{orderId} {
+      allow read, write: if false;
+
+      match /events/{eventId} {
+        allow read, write: if false;
+      }
+    }
+
+    match /supplier_orders/{supplierOrderId} {
+      allow read, write: if false;
+    }
+
+    match /tracking_events/{trackingEventId} {
+      allow read, write: if false;
+    }
+
+    match /ledger_entries/{ledgerEntryId} {
+      allow read, write: if false;
+    }
+
+    match /escalations/{escalationId} {
+      allow read, write: if false;
+    }
+
+    match /audit_log/{auditLogId} {
+      allow read, write: if false;
+    }
+  }
+}
