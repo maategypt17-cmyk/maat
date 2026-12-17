@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import { buildLocaleMetadata } from '@/lib/seo';
-import type { Locale } from '@/types/maat';
 
 export async function generateMetadata({
   params,
@@ -9,12 +8,12 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { locale } = await params;
   return buildLocaleMetadata({
-    locale: (locale === 'en' ? 'en' : 'ar') as Locale,
+    locale: locale === 'en' ? 'en' : 'ar',
     path: '/tracking',
-    titleAr: 'تتبع الطلب | ماعت · MAAT',
-    titleEn: 'Order Tracking | MAAT · ماعت',
-    descAr: 'تتبع حالة طلبك وموعد التسليم الموعود باستخدام رقم الطلب وآخر ٤ أرقام من الهاتف.',
-    descEn: 'Track live order status and promised delivery date with order number and phone suffix.',
+    titleAr: 'تتبع الطلب | ماعت',
+    titleEn: 'Order Tracking | MAAT',
+    descAr: 'تحقق من حالة طلبك وموعد وصوله الموعود باستخدام رقم الطلب وآخر ٤ أرقام من الهاتف.',
+    descEn: 'Check live order fulfilment and promised delivery date with your order number and phone suffix.',
   });
 }
 

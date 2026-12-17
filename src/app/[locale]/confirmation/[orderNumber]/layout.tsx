@@ -1,20 +1,20 @@
 import type { Metadata } from 'next';
 import { buildLocaleMetadata } from '@/lib/seo';
-import type { Locale } from '@/types/maat';
 
 export async function generateMetadata({
   params,
 }: {
-  params: Promise<{ locale: string; orderNumber: string }>;
+  params: Promise<{ locale: string }>;
 }): Promise<Metadata> {
-  const { locale, orderNumber } = await params;
+  const { locale } = await params;
   return buildLocaleMetadata({
-    locale: (locale === 'en' ? 'en' : 'ar') as Locale,
-    path: `/confirmation/${orderNumber}`,
-    titleAr: 'تأكيد الطلب | ماعت · MAAT',
-    titleEn: 'Order Confirmation | MAAT · ماعت',
-    descAr: 'ملخص تأكيد الطلب ورقم المرجع وموعد الوصول الموعود.',
-    descEn: 'Order confirmation summary, reference code, and promised arrival date.',
+    locale: locale === 'en' ? 'en' : 'ar',
+    path: '/confirmation',
+    titleAr: 'تأكيد الطلب | ماعت',
+    titleEn: 'Order Confirmation | MAAT',
+    descAr: 'ملخص تأكيد الطلب وموعد الوصول الموعود.',
+    descEn: 'Order confirmation summary and promised delivery date.',
+    noIndex: true,
   });
 }
 

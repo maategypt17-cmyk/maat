@@ -9,10 +9,11 @@ import { convertFromEgp, formatMoney, formatNumber } from '@/lib/currency';
 import {
   SHORTEST_MARKETS_FIRST,
   calculateCodFeeEgp,
+  calculateEffectiveShippingEgp,
   calculatePromisedDeliveryDate,
-  calculateShippingEgp,
   formatArrivalDate,
   isCodEligible,
+  isValidPhoneForDestination,
 } from '@/lib/delivery';
 import { auth } from '@/lib/firebase';
 import type { DestinationCountry } from '@/types/maat';
@@ -30,6 +31,7 @@ export default function CheckoutPage() {
     setDestination,
     shippingMethod,
     setShippingMethod,
+    settings,
     cart,
     updateCartQty,
     removeFromCart,
@@ -37,13 +39,19 @@ export default function CheckoutPage() {
   } = useStore();
 
   const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
   const [city, setCity] = useState('');
   const [governorate, setGovernorate] = useState('Cairo');
-  const [paymentMethod, setPaymentMethod] = useState<'cod' | 'card'>('cod');
+  const [deliveryNotes, setDeliveryNotes] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState<
+    'cod' | 'card' | 'instapay' | 'wallet'
+  >('cod');
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [phoneError, setPhoneError] = useState('');
 
   const idempotencyKeyRef = useRef<string>('');
   useEffect(() => {
@@ -56,42 +64,91 @@ export default function CheckoutPage() {
   }, []);
 
   const codAllowed = isCodEligible(destination);
-  const effectivePaymentMethod: 'cod' | 'card' =
-    codAllowed && paymentMethod === 'cod'
-      ? 'cod'
-      : paymobConnected
-        ? 'card'
-        : 'cod';
+  const hasInstaPay = Boolean(settings.instaPayHandle.trim());
+  const hasWallet = Boolean(settings.walletNumber.trim());
+
+  const effectivePaymentMethod: 'cod' | 'card' | 'instapay' | 'wallet' = (() => {
+    if (paymentMethod === 'cod' && codAllowed) return 'cod';
+    if (paymentMethod === 'instapay' && hasInstaPay) return 'instapay';
+    if (paymentMethod === 'wallet' && hasWallet) return 'wallet';
+    if (paymentMethod === 'card' && paymobConnected) return 'card';
+    if (codAllowed) return 'cod';
+    if (hasInstaPay) return 'instapay';
+    if (hasWallet) return 'wallet';
+    if (paymobConnected) return 'card';
+    return 'cod';
+  })();
+
   const canPlaceOrder =
-    cart.length > 0 && (codAllowed || paymobConnected);
+    cart.length > 0 &&
+    (codAllowed || hasInstaPay || hasWallet || paymobConnected);
 
   const subtotalEgp = cart.reduce(
     (sum, item) => sum + item.unitPrice * item.qty,
     0,
   );
-  const standardCostEgp = calculateShippingEgp(destination, 'standard');
-  const expressCostEgp = calculateShippingEgp(destination, 'express');
-  const shippingEgp = calculateShippingEgp(destination, shippingMethod);
-  const codFeeEgp = calculateCodFeeEgp(destination, effectivePaymentMethod);
+  const threshold = settings.freeShippingThresholdEgp;
+  const standardCostEgp = calculateEffectiveShippingEgp(
+    destination,
+    'standard',
+    subtotalEgp,
+    threshold,
+  );
+  const expressCostEgp = calculateEffectiveShippingEgp(
+    destination,
+    'express',
+    subtotalEgp,
+    threshold,
+  );
+  const shippingEgp = calculateEffectiveShippingEgp(
+    destination,
+    shippingMethod,
+    subtotalEgp,
+    threshold,
+  );
+  const codFeeEgp = calculateCodFeeEgp(
+    destination,
+    effectivePaymentMethod,
+    settings.codFeeEgp,
+  );
   const totalEgp = subtotalEgp + shippingEgp + codFeeEgp;
 
-  const promisedDate =
-    cart.length > 0
-      ? calculatePromisedDeliveryDate(
-          Math.max(...cart.map((i) => i.deliveryMinDays)),
-          Math.max(...cart.map((i) => i.deliveryMaxDays)),
-          destination,
-          new Date(),
-          shippingMethod,
-        )
-      : new Date();
+  const minDaysMax = cart.length > 0 ? Math.max(...cart.map((i) => i.deliveryMinDays)) : 3;
+  const maxDaysMax = cart.length > 0 ? Math.max(...cart.map((i) => i.deliveryMaxDays)) : 5;
+
+  const standardDate = calculatePromisedDeliveryDate(
+    minDaysMax,
+    maxDaysMax,
+    destination,
+    new Date(),
+    'standard',
+  );
+  const expressDate = calculatePromisedDeliveryDate(
+    minDaysMax,
+    maxDaysMax,
+    destination,
+    new Date(),
+    'express',
+  );
+  const promisedDate = shippingMethod === 'express' ? expressDate : standardDate;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting || !canPlaceOrder) return;
+    setErrorMsg('');
+    setPhoneError('');
+
+    if (!isValidPhoneForDestination(phone, destination)) {
+      setPhoneError(t('phoneInvalid'));
+      return;
+    }
+
+    if (!termsAccepted) {
+      setErrorMsg(t('termsRequired'));
+      return;
+    }
 
     setSubmitting(true);
-    setErrorMsg('');
     try {
       const result = await createOrderAtomic({
         idempotencyKey: idempotencyKeyRef.current,
@@ -100,13 +157,17 @@ export default function CheckoutPage() {
         displayTotal: convertFromEgp(totalEgp, currency, rates),
         destinationCountry: destination,
         shippingMethod,
+        freeShippingThresholdEgp: threshold,
+        codFeeOverride: settings.codFeeEgp,
         items: cart,
         customer: {
           name,
+          email: email.trim(),
           phone,
           address,
           city: city || governorate,
           governorate,
+          deliveryNotes: deliveryNotes.trim() || undefined,
         },
         paymentMethod: effectivePaymentMethod,
         customerId: auth.currentUser?.uid,
@@ -123,7 +184,7 @@ export default function CheckoutPage() {
 
       clearCart();
       router.push(
-        `/confirmation/${encodeURIComponent(result.orderNumber)}?last4=${encodeURIComponent(
+        `/order/${encodeURIComponent(result.orderNumber)}?last4=${encodeURIComponent(
           result.phoneLast4,
         )}`,
       );
@@ -163,7 +224,7 @@ export default function CheckoutPage() {
         className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start"
       >
         <div className="lg:col-span-7 space-y-5">
-          {/* In-flow Bag Review & Adjustment */}
+          {/* In-flow Bag Review */}
           <div className="border border-[rgba(23,22,20,0.14)] p-4 space-y-3">
             <p className="text-[13px] text-[#5A554C]">{t('bagItemsTitle')}</p>
             <div className="divide-y divide-[rgba(23,22,20,0.1)]">
@@ -228,18 +289,32 @@ export default function CheckoutPage() {
             </div>
           </div>
 
-          <label className="block space-y-1.5 text-[13px]">
-            <span className="text-[#5A554C]">{t('name')}</span>
-            <input
-              type="text"
-              required
-              minLength={2}
-              maxLength={120}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="w-full h-12 px-3 bg-transparent border border-[rgba(23,22,20,0.22)] text-[15px] text-[#171614]"
-            />
-          </label>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <label className="block space-y-1.5 text-[13px]">
+              <span className="text-[#5A554C]">{t('name')}</span>
+              <input
+                type="text"
+                required
+                minLength={2}
+                maxLength={120}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="w-full h-12 px-3 bg-transparent border border-[rgba(23,22,20,0.22)] text-[15px] text-[#171614]"
+              />
+            </label>
+
+            <label className="block space-y-1.5 text-[13px]">
+              <span className="text-[#5A554C]">{t('email')}</span>
+              <input
+                type="email"
+                required
+                maxLength={160}
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="w-full h-12 px-3 bg-transparent border border-[rgba(23,22,20,0.22)] text-[15px] text-[#171614]"
+              />
+            </label>
+          </div>
 
           <label className="block space-y-1.5 text-[13px]">
             <span className="text-[#5A554C]">{t('phone')}</span>
@@ -249,9 +324,17 @@ export default function CheckoutPage() {
               minLength={6}
               maxLength={40}
               value={phone}
-              onChange={(e) => setPhone(e.target.value)}
+              onChange={(e) => {
+                setPhone(e.target.value);
+                if (phoneError) setPhoneError('');
+              }}
               className="w-full h-12 px-3 bg-transparent border border-[rgba(23,22,20,0.22)] text-[15px] text-[#171614]"
             />
+            {phoneError && (
+              <span role="alert" className="block text-[12px] text-[#8B2E2E]">
+                {phoneError}
+              </span>
+            )}
           </label>
 
           <label className="block space-y-1.5 text-[13px]">
@@ -288,6 +371,7 @@ export default function CheckoutPage() {
                   const next = e.target.value as DestinationCountry;
                   setDestination(next);
                   setGovernorate(tDest(next));
+                  setPhoneError('');
                 }}
                 className="w-full h-12 px-3 bg-transparent border border-[rgba(23,22,20,0.22)] text-[14px] text-[#171614]"
               >
@@ -300,7 +384,18 @@ export default function CheckoutPage() {
             </label>
           </div>
 
-          {/* Shipping Method Selection */}
+          <label className="block space-y-1.5 text-[13px]">
+            <span className="text-[#5A554C]">{t('deliveryNotes')}</span>
+            <textarea
+              rows={2}
+              maxLength={400}
+              value={deliveryNotes}
+              onChange={(e) => setDeliveryNotes(e.target.value)}
+              className="w-full p-3 bg-transparent border border-[rgba(23,22,20,0.22)] text-[14px] text-[#171614]"
+            />
+          </label>
+
+          {/* Shipping Method Selection with Arrival Dates */}
           <div className="pt-4 space-y-3 border-t border-[rgba(23,22,20,0.14)]">
             <span className="block text-[14px] text-[#171614]">
               {t('shippingMethod')}
@@ -314,7 +409,11 @@ export default function CheckoutPage() {
             >
               <span className="text-[14px] text-[#171614]">
                 {t('standardShipping', {
-                  amount: formatMoney(standardCostEgp, currency, locale, rates),
+                  amount:
+                    standardCostEgp === 0
+                      ? t('freeLabel')
+                      : formatMoney(standardCostEgp, currency, locale, rates),
+                  date: formatArrivalDate(standardDate, locale),
                 })}
               </span>
               <input
@@ -335,6 +434,7 @@ export default function CheckoutPage() {
               <span className="text-[14px] text-[#171614]">
                 {t('expressShipping', {
                   amount: formatMoney(expressCostEgp, currency, locale, rates),
+                  date: formatArrivalDate(expressDate, locale),
                 })}
               </span>
               <input
@@ -347,7 +447,7 @@ export default function CheckoutPage() {
             </label>
           </div>
 
-          {/* Payment Method: COD always honest; Paymob Card ONLY when configured on server */}
+          {/* Payment Methods */}
           <div className="pt-4 space-y-3 border-t border-[rgba(23,22,20,0.14)]">
             <span className="block text-[14px] text-[#171614]">
               {t('paymentMethod')}
@@ -360,7 +460,11 @@ export default function CheckoutPage() {
                   : 'border-[rgba(23,22,20,0.2)]'
               } ${!codAllowed ? 'opacity-50 cursor-not-allowed' : ''}`}
             >
-              <span className="text-[14px] text-[#171614]">{t('cod')}</span>
+              <span className="text-[14px] text-[#171614]">
+                {t('cod', {
+                  fee: formatMoney(settings.codFeeEgp, currency, locale, rates),
+                })}
+              </span>
               <input
                 type="radio"
                 name="paymentMethod"
@@ -370,6 +474,62 @@ export default function CheckoutPage() {
                 onChange={() => setPaymentMethod('cod')}
               />
             </label>
+
+            {hasInstaPay && (
+              <div className="space-y-2">
+                <label
+                  className={`flex items-center justify-between p-4 border cursor-pointer ${
+                    effectivePaymentMethod === 'instapay'
+                      ? 'border-[#171614]'
+                      : 'border-[rgba(23,22,20,0.2)]'
+                  }`}
+                >
+                  <span className="text-[14px] text-[#171614]">
+                    {t('instapay', { handle: settings.instaPayHandle })}
+                  </span>
+                  <input
+                    type="radio"
+                    name="paymentMethod"
+                    value="instapay"
+                    checked={effectivePaymentMethod === 'instapay'}
+                    onChange={() => setPaymentMethod('instapay')}
+                  />
+                </label>
+                {effectivePaymentMethod === 'instapay' && (
+                  <p className="text-[12px] text-[#785A32] px-1">
+                    {t('instapayNote', { handle: settings.instaPayHandle })}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {hasWallet && (
+              <div className="space-y-2">
+                <label
+                  className={`flex items-center justify-between p-4 border cursor-pointer ${
+                    effectivePaymentMethod === 'wallet'
+                      ? 'border-[#171614]'
+                      : 'border-[rgba(23,22,20,0.2)]'
+                  }`}
+                >
+                  <span className="text-[14px] text-[#171614]">
+                    {t('wallet', { number: settings.walletNumber })}
+                  </span>
+                  <input
+                    type="radio"
+                    name="paymentMethod"
+                    value="wallet"
+                    checked={effectivePaymentMethod === 'wallet'}
+                    onChange={() => setPaymentMethod('wallet')}
+                  />
+                </label>
+                {effectivePaymentMethod === 'wallet' && (
+                  <p className="text-[12px] text-[#785A32] px-1">
+                    {t('walletNote', { number: settings.walletNumber })}
+                  </p>
+                )}
+              </div>
+            )}
 
             {paymobConnected && (
               <label
@@ -390,7 +550,7 @@ export default function CheckoutPage() {
               </label>
             )}
 
-            {!codAllowed && !paymobConnected && (
+            {!codAllowed && !paymobConnected && !hasInstaPay && !hasWallet && (
               <p className="text-[13px] text-[#8B2E2E]">{t('codOnlyEgypt')}</p>
             )}
           </div>
@@ -407,7 +567,9 @@ export default function CheckoutPage() {
             <div className="flex justify-between">
               <span className="text-[#5A554C]">{t('shipping')}</span>
               <span className="tabular-nums">
-                {formatMoney(shippingEgp, currency, locale, rates)}
+                {shippingEgp === 0
+                  ? t('freeLabel')
+                  : formatMoney(shippingEgp, currency, locale, rates)}
               </span>
             </div>
             {codFeeEgp > 0 && (
@@ -431,6 +593,29 @@ export default function CheckoutPage() {
               date: formatArrivalDate(promisedDate, locale),
             })}
           </p>
+
+          <label className="flex items-start gap-2.5 text-[13px] text-[#5A554C] cursor-pointer pt-2">
+            <input
+              type="checkbox"
+              checked={termsAccepted}
+              onChange={(e) => {
+                setTermsAccepted(e.target.checked);
+                if (e.target.checked && errorMsg === t('termsRequired')) {
+                  setErrorMsg('');
+                }
+              }}
+              className="mt-1"
+            />
+            <span>
+              {t('termsLabel')}{' '}
+              <Link
+                href="/policies"
+                className="text-[#171614] underline hover:text-[#785A32]"
+              >
+                {t('termsLink')}
+              </Link>
+            </span>
+          </label>
 
           {errorMsg && (
             <p role="alert" className="text-[13px] text-[#8B2E2E]">

@@ -9,12 +9,13 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { locale } = await params;
   return buildLocaleMetadata({
-    locale: (locale === 'en' ? 'en' : 'ar') as Locale,
+    locale: locale === 'en' ? 'en' : 'ar',
     path: '/bag',
-    titleAr: 'حقيبة المشتريات | ماعت · MAAT',
-    titleEn: 'Shopping Bag | MAAT · ماعت',
-    descAr: 'مراجعة القطع المختارة وتقدير الشحن والوصول قبل إتمام الطلب.',
-    descEn: 'Review selected objects and estimated delivery before checkout.',
+    titleAr: 'حقيبة المشتريات | ماعت',
+    titleEn: 'Shopping Bag | MAAT',
+    descAr: 'راجع القطع المختارة وتكلفة الشحن التقديرية قبل إتمام الطلب.',
+    descEn: 'Review your selected objects and estimated delivery before checkout.',
+    noIndex: true,
   });
 }
 

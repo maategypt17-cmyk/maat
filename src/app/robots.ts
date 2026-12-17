@@ -1,16 +1,27 @@
 import type { MetadataRoute } from 'next';
+import { getSiteUrl } from '@/lib/seo';
 
 export default function robots(): MetadataRoute.Robots {
-  const baseUrl =
-    process.env.NEXT_PUBLIC_SITE_URL ||
-    process.env.APP_URL ||
-    'http://localhost:3000';
+  const baseUrl = getSiteUrl();
   return {
     rules: [
       {
         userAgent: '*',
         allow: ['/ar', '/en'],
-        disallow: ['/admin', '/api/'],
+        disallow: [
+          '/admin',
+          '/api/',
+          '/ar/account',
+          '/en/account',
+          '/ar/bag',
+          '/en/bag',
+          '/ar/checkout',
+          '/en/checkout',
+          '/ar/confirmation',
+          '/en/confirmation',
+          '/ar/order',
+          '/en/order',
+        ],
       },
     ],
     sitemap: `${baseUrl}/sitemap.xml`,

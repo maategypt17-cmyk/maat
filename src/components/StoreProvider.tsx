@@ -8,12 +8,14 @@ import {
   type LiveRatesPayload,
 } from '@/lib/currency';
 import { ServiceWorkerRegistrar } from './ServiceWorkerRegistrar';
+import { DEFAULT_STORE_SETTINGS } from '@/lib/store-settings';
 import type {
   CartItem,
   CurrencyCode,
   DestinationCountry,
   Locale,
   ShippingMethod,
+  StoreSettings,
 } from '@/types/maat';
 
 interface StoreContextValue {
@@ -35,6 +37,7 @@ interface StoreContextValue {
   bagCount: number;
   authReady: boolean;
   user: User | null;
+  settings: StoreSettings;
 }
 
 const StoreContext = createContext<StoreContextValue | null>(null);
@@ -47,10 +50,13 @@ const SHIPPING_METHOD_STORAGE_KEY = 'maat_ship_method_v1';
 export function StoreProvider({
   children,
   locale,
+  initialSettings,
 }: {
   children: React.ReactNode;
   locale: Locale;
+  initialSettings?: StoreSettings;
 }) {
+  const settings = initialSettings ?? DEFAULT_STORE_SETTINGS;
   const [cart, setCart] = useState<CartItem[]>([]);
   const [currency, setCurrencyState] = useState<CurrencyCode>('EGP');
   const [rates, setRates] = useState<Record<CurrencyCode, number>>(
@@ -244,6 +250,7 @@ export function StoreProvider({
         bagCount,
         authReady,
         user,
+        settings,
       }}
     >
       <ServiceWorkerRegistrar />

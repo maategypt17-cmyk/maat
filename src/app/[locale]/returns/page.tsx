@@ -3,18 +3,17 @@
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useStore } from '@/components/StoreProvider';
+import { WhatsAppButton } from '@/components/WhatsAppButton';
 import { submitDemandRequest } from '@/lib/store-service';
 
 export default function ReturnsPage() {
   const t = useTranslations('returns');
-  const { locale } = useStore();
+  const { locale, settings } = useStore();
   const [orderNumber, setOrderNumber] = useState('');
   const [phone, setPhone] = useState('');
   const [reason, setReason] = useState('');
   const [submittedOrder, setSubmittedOrder] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-
-  const supportPhone = process.env.NEXT_PUBLIC_SUPPORT_PHONE || 'maategypt17@gmail.com';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -42,7 +41,9 @@ export default function ReturnsPage() {
   return (
     <div className="mx-auto max-w-[760px] px-4 sm:px-8 py-10 sm:py-16 space-y-10">
       <div className="border-b border-[rgba(23,22,20,0.14)] pb-6 space-y-2">
-        <h1 className="text-[28px] font-normal text-[#171614]">{t('title')}</h1>
+        <h1 className="font-display text-[32px] font-normal text-[#171614]">
+          {t('title')}
+        </h1>
         <p className="text-[15px] leading-[1.7] text-[#5A554C]">{t('lead')}</p>
       </div>
 
@@ -65,10 +66,27 @@ export default function ReturnsPage() {
         </div>
       </div>
 
-      <div className="text-[14px] space-y-1">
-        <p className="text-[#5A554C]">{t('contactLabel')}</p>
-        <p className="text-[#171614] tabular-nums">{supportPhone}</p>
-      </div>
+      {(settings.supportEmail || settings.phone || settings.whatsappNumber) && (
+        <div className="text-[14px] space-y-2">
+          <p className="text-[#5A554C]">{t('contactLabel')}</p>
+          {settings.supportEmail && (
+            <p>
+              <a
+                href={`mailto:${settings.supportEmail}`}
+                className="text-[#171614] underline"
+              >
+                {settings.supportEmail}
+              </a>
+            </p>
+          )}
+          {settings.phone && (
+            <p dir="ltr" className="text-start text-[#171614] tabular-nums">
+              {settings.phone}
+            </p>
+          )}
+          <WhatsAppButton />
+        </div>
+      )}
 
       <div className="border-t border-[rgba(23,22,20,0.14)] pt-8 space-y-6">
         <h2 className="text-[20px] font-normal text-[#171614]">

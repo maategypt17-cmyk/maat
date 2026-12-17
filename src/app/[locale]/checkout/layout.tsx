@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import { buildLocaleMetadata } from '@/lib/seo';
-import type { Locale } from '@/types/maat';
 
 export async function generateMetadata({
   params,
@@ -9,12 +8,13 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { locale } = await params;
   return buildLocaleMetadata({
-    locale: (locale === 'en' ? 'en' : 'ar') as Locale,
+    locale: locale === 'en' ? 'en' : 'ar',
     path: '/checkout',
-    titleAr: 'إتمام الطلب | ماعت · MAAT',
-    titleEn: 'Checkout | MAAT · ماعت',
-    descAr: 'إتمام الطلب واختيار سرعة الشحن والدفع عند الاستلام داخل مصر.',
-    descEn: 'Complete your order, select shipping speed, and pay cash on delivery.',
+    titleAr: 'إتمام الطلب | ماعت',
+    titleEn: 'Checkout | MAAT',
+    descAr: 'أدخل بيانات التوصيل واختر وسيلة الشحن والدفع لإصدار طلبك.',
+    descEn: 'Enter your delivery details and confirm your MAAT order.',
+    noIndex: true,
   });
 }
 

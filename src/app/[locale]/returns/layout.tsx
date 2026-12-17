@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import { buildLocaleMetadata } from '@/lib/seo';
-import type { Locale } from '@/types/maat';
 
 export async function generateMetadata({
   params,
@@ -9,12 +8,12 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { locale } = await params;
   return buildLocaleMetadata({
-    locale: (locale === 'en' ? 'en' : 'ar') as Locale,
+    locale: locale === 'en' ? 'en' : 'ar',
     path: '/returns',
-    titleAr: 'الاسترجاع والاستبدال | ماعت · MAAT',
-    titleEn: 'Returns & Exchanges | MAAT · ماعت',
-    descAr: 'سياسة وطلبات الاسترجاع خلال 14 يوماً من الاستلام.',
-    descEn: '14-day return window and direct return request submission.',
+    titleAr: 'الاسترجاع والاستبدال | ماعت',
+    titleEn: 'Returns & Exchanges | MAAT',
+    descAr: 'حق الاسترجاع خلال 14 يوماً من الاستلام وتقديم طلب استرجاع مباشر.',
+    descEn: '14-day return window from delivery and direct return notice submission.',
   });
 }
 

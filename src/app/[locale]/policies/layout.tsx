@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import { buildLocaleMetadata } from '@/lib/seo';
-import type { Locale } from '@/types/maat';
 
 export async function generateMetadata({
   params,
@@ -9,12 +8,12 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { locale } = await params;
   return buildLocaleMetadata({
-    locale: (locale === 'en' ? 'en' : 'ar') as Locale,
+    locale: locale === 'en' ? 'en' : 'ar',
     path: '/policies',
-    titleAr: 'السياسات والشروط | ماعت · MAAT',
-    titleEn: 'Policies & Terms | MAAT · ماعت',
-    descAr: 'سياسات التوصيل والاسترجاع والخصوصية وشروط البيع في ماعت.',
-    descEn: 'Delivery, returns, privacy, and terms of sale at MAAT.',
+    titleAr: 'السياسات والشروط | ماعت',
+    titleEn: 'Policies & Terms | MAAT',
+    descAr: 'سياسات التوصيل والاسترجاع خلال 14 يوماً والخصوصية وشروط البيع في دار ماعت.',
+    descEn: 'Delivery, 14-day returns, privacy policy, and terms of sale for MAAT in Cairo.',
   });
 }
 

@@ -18,10 +18,11 @@ import { db } from './firebase';
 import { handleFirestoreError, OperationType } from './firestoreErrors';
 import {
   calculateCodFeeEgp,
+  calculateEffectiveShippingEgp,
   calculatePromisedDeliveryDate,
-  calculateShippingEgp,
 } from './delivery';
 import { DEFAULT_DAILY_CAP_USD } from './buying-agent';
+import { DEFAULT_STORE_SETTINGS } from './store-settings';
 import type {
   AgentSpend,
   CartItem,
@@ -39,6 +40,7 @@ import type {
   RankedDemandGroup,
   RuleChange,
   ShippingMethod,
+  StoreSettings,
   Supplier,
   SupplierRule,
 } from '@/types/maat';
@@ -96,9 +98,12 @@ function mapProductDoc(id: string, data: Record<string, unknown>): Product {
     material: data.material as Product['material'],
     dimensions: data.dimensions as Product['dimensions'],
     boxContents: data.boxContents as Product['boxContents'],
-    reviews: Array.isArray(data.reviews)
-      ? (data.reviews as Product['reviews'])
-      : [],
+    story: data.story as Product['story'],
+    care: data.care as Product['care'],
+    origin: data.origin ? String(data.origin) : undefined,
+    weightGrams:
+      typeof data.weightGrams === 'number' ? data.weightGrams : undefined,
+    seo: data.seo as Product['seo'],
     offerId: String(data.offerId ?? ''),
     featuredRank:
       typeof data.featuredRank === 'number' ? data.featuredRank : undefined,
@@ -163,8 +168,10 @@ export interface PlaceOrderInput {
   shippingMethod?: ShippingMethod;
   items: CartItem[];
   customer: OrderCustomer;
-  paymentMethod: 'cod' | 'card';
+  paymentMethod: 'cod' | 'card' | 'instapay' | 'wallet';
   customerId?: string;
+  freeShippingThresholdEgp?: number;
+  codFeeOverride?: number;
 }
 
 export interface PlaceOrderResult {
@@ -192,8 +199,17 @@ export async function createOrderAtomic(
     (sum, item) => sum + item.unitPrice * item.qty,
     0,
   );
-  const shipping = calculateShippingEgp(input.destinationCountry, shippingMethod);
-  const codFee = calculateCodFeeEgp(input.destinationCountry, input.paymentMethod);
+  const shipping = calculateEffectiveShippingEgp(
+    input.destinationCountry,
+    shippingMethod,
+    subtotal,
+    input.freeShippingThresholdEgp ?? DEFAULT_STORE_SETTINGS.freeShippingThresholdEgp,
+  );
+  const codFee = calculateCodFeeEgp(
+    input.destinationCountry,
+    input.paymentMethod,
+    input.codFeeOverride,
+  );
   const total = subtotal + shipping + codFee;
 
   const maxMinDays = Math.max(...input.items.map((i) => i.deliveryMinDays), 1);
@@ -206,6 +222,20 @@ export async function createOrderAtomic(
     shippingMethod,
   );
   const promisedDeliveryDate = promisedDate.toISOString();
+
+  const customerPayload: Record<string, string> = {
+    name: input.customer.name.trim(),
+    phone: input.customer.phone.trim(),
+    address: input.customer.address.trim(),
+    city: input.customer.city.trim(),
+    governorate: input.customer.governorate.trim(),
+  };
+  if (input.customer.email?.trim()) {
+    customerPayload.email = input.customer.email.trim();
+  }
+  if (input.customer.deliveryNotes?.trim()) {
+    customerPayload.deliveryNotes = input.customer.deliveryNotes.trim();
+  }
 
   const orderDocPayload = {
     orderNumber,
@@ -230,13 +260,7 @@ export async function createOrderAtomic(
     total,
     paymentMethod: input.paymentMethod,
     paymentStatus: 'pending',
-    customer: {
-      name: input.customer.name.trim(),
-      phone: input.customer.phone.trim(),
-      address: input.customer.address.trim(),
-      city: input.customer.city.trim(),
-      governorate: input.customer.governorate.trim(),
-    },
+    customer: customerPayload,
     promisedDeliveryDate,
     status: 'placed',
     idempotencyKey: input.idempotencyKey,
@@ -385,37 +409,57 @@ export async function adminSaveProduct(
     product.slug.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 80) ||
     `prod-${Date.now()}`;
 
-  if (
-    product.status === 'live' &&
-    (!product.deliveryMinDays ||
+  if (product.status === 'live') {
+    if (
+      !product.deliveryMinDays ||
       !product.deliveryMaxDays ||
-      product.deliveryMaxDays < product.deliveryMinDays)
-  ) {
-    throw new Error(
-      'Live products require valid deliveryMinDays and deliveryMaxDays.',
-    );
+      product.deliveryMaxDays < product.deliveryMinDays
+    ) {
+      throw new Error(
+        'Live products require valid deliveryMinDays and deliveryMaxDays.',
+      );
+    }
+    if (
+      !product.title.ar.trim() ||
+      !product.title.en.trim() ||
+      !product.description.ar.trim() ||
+      !product.description.en.trim()
+    ) {
+      throw new Error(
+        'Live products require complete Arabic and English titles and descriptions.',
+      );
+    }
   }
 
-  const payload = {
+  const payload: Record<string, unknown> = {
     slug: product.slug.trim().toLowerCase(),
     title: product.title,
     description: product.description,
     category: product.category.trim() || 'objects',
     priceEgp: Number(product.priceEgp),
-    images: product.images.filter(Boolean),
+    images: product.images.filter(Boolean).slice(0, 12),
     variants: product.variants,
     deliveryMinDays: Number(product.deliveryMinDays),
     deliveryMaxDays: Number(product.deliveryMaxDays),
     material: product.material ?? { ar: '', en: '' },
     dimensions: product.dimensions ?? { ar: '', en: '' },
     boxContents: product.boxContents ?? { ar: '', en: '' },
-    reviews: product.reviews ?? [],
+    story: product.story ?? { ar: '', en: '' },
+    care: product.care ?? { ar: '', en: '' },
+    origin: product.origin?.trim() || '',
     offerId: product.offerId || 'direct',
     featuredRank: product.featuredRank ?? 10,
     status: product.status,
     createdAt: product.createdAt ?? new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   };
+
+  if (typeof product.weightGrams === 'number' && product.weightGrams > 0) {
+    payload.weightGrams = Math.round(product.weightGrams);
+  }
+  if (product.seo) {
+    payload.seo = product.seo;
+  }
 
   try {
     await setDoc(doc(db, 'products', id), payload, { merge: false });
@@ -472,7 +516,8 @@ export async function adminListOrders(): Promise<Order[]> {
         shipping: Number(data.shipping ?? 0),
         codFee: Number(data.codFee ?? 0),
         total: Number(data.total ?? 0),
-        paymentMethod: (data.paymentMethod as 'cod' | 'card') ?? 'cod',
+        paymentMethod:
+          (data.paymentMethod as Order['paymentMethod']) ?? 'cod',
         paymentStatus: String(data.paymentStatus ?? 'pending'),
         customer,
         promisedDeliveryDate: String(data.promisedDeliveryDate ?? ''),
@@ -1002,7 +1047,8 @@ export async function listCustomerOrders(uid: string): Promise<Order[]> {
         shipping: Number(data.shipping ?? 0),
         codFee: Number(data.codFee ?? 0),
         total: Number(data.total ?? 0),
-        paymentMethod: (data.paymentMethod as 'cod' | 'card') ?? 'cod',
+        paymentMethod:
+          (data.paymentMethod as Order['paymentMethod']) ?? 'cod',
         paymentStatus: String(data.paymentStatus ?? 'pending'),
         customer,
         promisedDeliveryDate: String(data.promisedDeliveryDate ?? ''),
@@ -1028,3 +1074,74 @@ export async function listCustomerOrders(uid: string): Promise<Order[]> {
     handleFirestoreError(error, OperationType.LIST, 'orders');
   }
 }
+
+export async function submitNewsletterSubscription(
+  email: string,
+  locale: Locale,
+): Promise<void> {
+  const cleanEmail = email.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    throw new Error('Invalid email address');
+  }
+  const id = `sub-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
+  try {
+    await setDoc(doc(db, 'newsletter', id), {
+      email: cleanEmail,
+      locale,
+      createdAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `newsletter/${id}`);
+  }
+}
+
+export async function adminGetStoreSettings(): Promise<StoreSettings> {
+  try {
+    const snap = await getDoc(doc(db, 'settings', 'store'));
+    if (!snap.exists()) return DEFAULT_STORE_SETTINGS;
+    const d = snap.data() as Record<string, unknown>;
+    return {
+      supportEmail: String(d.supportEmail ?? DEFAULT_STORE_SETTINGS.supportEmail),
+      whatsappNumber: String(d.whatsappNumber ?? DEFAULT_STORE_SETTINGS.whatsappNumber),
+      phone: String(d.phone ?? DEFAULT_STORE_SETTINGS.phone),
+      addressAr: String(d.addressAr ?? DEFAULT_STORE_SETTINGS.addressAr),
+      addressEn: String(d.addressEn ?? DEFAULT_STORE_SETTINGS.addressEn),
+      workingHoursAr: String(d.workingHoursAr ?? DEFAULT_STORE_SETTINGS.workingHoursAr),
+      workingHoursEn: String(d.workingHoursEn ?? DEFAULT_STORE_SETTINGS.workingHoursEn),
+      legalNameAr: String(d.legalNameAr ?? DEFAULT_STORE_SETTINGS.legalNameAr),
+      legalNameEn: String(d.legalNameEn ?? DEFAULT_STORE_SETTINGS.legalNameEn),
+      commercialRegister: String(
+        d.commercialRegister ?? DEFAULT_STORE_SETTINGS.commercialRegister,
+      ),
+      taxId: String(d.taxId ?? DEFAULT_STORE_SETTINGS.taxId),
+      freeShippingThresholdEgp:
+        typeof d.freeShippingThresholdEgp === 'number'
+          ? d.freeShippingThresholdEgp
+          : DEFAULT_STORE_SETTINGS.freeShippingThresholdEgp,
+      codFeeEgp:
+        typeof d.codFeeEgp === 'number'
+          ? d.codFeeEgp
+          : DEFAULT_STORE_SETTINGS.codFeeEgp,
+      instaPayHandle: String(d.instaPayHandle ?? DEFAULT_STORE_SETTINGS.instaPayHandle),
+      walletNumber: String(d.walletNumber ?? DEFAULT_STORE_SETTINGS.walletNumber),
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, 'settings/store');
+  }
+}
+
+export async function adminSaveStoreSettings(
+  settings: StoreSettings,
+): Promise<void> {
+  try {
+    await setDoc(doc(db, 'settings', 'store'), {
+      ...settings,
+      freeShippingThresholdEgp: Number(settings.freeShippingThresholdEgp) || 0,
+      codFeeEgp: Number(settings.codFeeEgp) || 0,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'settings/store');
+  }
+}
+

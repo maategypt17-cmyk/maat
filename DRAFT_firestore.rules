@@ -20,7 +20,11 @@ service cloud.firestore {
     function isAdmin() {
       return isSignedIn()
         && request.auth.token.email_verified == true
-        && request.auth.token.email == 'maategypt17@gmail.com';
+        && (
+          request.auth.token.admin == true
+          || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+          || request.auth.token.email == 'maategypt17@gmail.com'
+        );
     }
 
     function isValidProduct(data) {
@@ -31,7 +35,8 @@ service cloud.firestore {
       && data.keys().hasOnly([
         'slug', 'title', 'description', 'category', 'priceEgp', 'images', 'variants',
         'deliveryMinDays', 'deliveryMaxDays', 'offerId', 'status',
-        'material', 'dimensions', 'boxContents', 'reviews', 'featuredRank',
+        'material', 'dimensions', 'boxContents', 'story', 'care', 'origin',
+        'weightGrams', 'seo', 'reviews', 'featuredRank',
         'createdAt', 'updatedAt'
       ])
       && data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 140
@@ -41,6 +46,8 @@ service cloud.firestore {
       && data.description is map && data.description.keys().hasAll(['ar', 'en'])
       && data.description.ar is string && data.description.ar.size() <= 4000
       && data.description.en is string && data.description.en.size() <= 4000
+      && (!data.keys().hasAny(['origin']) || (data.origin is string && data.origin.size() <= 160))
+      && (!data.keys().hasAny(['weightGrams']) || (data.weightGrams is number && data.weightGrams > 0 && data.weightGrams <= 500000))
       && data.priceEgp is number && data.priceEgp > 0 && data.priceEgp <= 1000000
       && data.images is list && data.images.size() <= 12
       && data.variants is list && data.variants.size() <= 30
@@ -63,7 +70,7 @@ service cloud.firestore {
         'customer', 'promisedDeliveryDate', 'status', 'idempotencyKey',
         'supplierOrderIds', 'tracking', 'costSnapshot',
         'destinationCountry', 'displayCurrency', 'displayTotal',
-        'shippingMethod', 'phoneLast4'
+        'shippingMethod', 'phoneLast4', 'customerId'
       ])
       && data.orderNumber is string && data.orderNumber.size() >= 6 && data.orderNumber.size() <= 40
       && data.createdAt == request.time
@@ -74,7 +81,7 @@ service cloud.firestore {
       && data.shipping is number && data.shipping >= 0 && data.shipping <= 50000
       && data.codFee is number && data.codFee >= 0 && data.codFee <= 10000
       && data.total is number && data.total > 0 && data.total <= 5000000
-      && data.paymentMethod in ['cod', 'card']
+      && data.paymentMethod in ['cod', 'card', 'instapay', 'wallet']
       && data.paymentStatus == 'pending'
       && data.status == 'placed'
       && data.idempotencyKey is string && data.idempotencyKey.size() >= 8 && data.idempotencyKey.size() <= 128
@@ -82,13 +89,17 @@ service cloud.firestore {
       && data.supplierOrderIds is list && data.supplierOrderIds.size() <= 50
       && data.tracking is map
       && data.costSnapshot is map
+      && (!data.keys().hasAny(['customerId']) || data.customerId == null || (data.customerId is string && data.customerId.size() <= 128))
       && data.customer is map
       && data.customer.keys().hasAll(['name', 'phone', 'address', 'city', 'governorate'])
+      && data.customer.keys().hasOnly(['name', 'phone', 'address', 'city', 'governorate', 'email', 'deliveryNotes'])
       && data.customer.name is string && data.customer.name.size() >= 2 && data.customer.name.size() <= 120
       && data.customer.phone is string && data.customer.phone.size() >= 6 && data.customer.phone.size() <= 40
       && data.customer.address is string && data.customer.address.size() >= 4 && data.customer.address.size() <= 400
       && data.customer.city is string && data.customer.city.size() >= 1 && data.customer.city.size() <= 100
-      && data.customer.governorate is string && data.customer.governorate.size() >= 1 && data.customer.governorate.size() <= 100;
+      && data.customer.governorate is string && data.customer.governorate.size() >= 1 && data.customer.governorate.size() <= 100
+      && (!data.customer.keys().hasAny(['email']) || (data.customer.email is string && data.customer.email.size() <= 160))
+      && (!data.customer.keys().hasAny(['deliveryNotes']) || (data.customer.deliveryNotes is string && data.customer.deliveryNotes.size() <= 500));
     }
 
     function isValidOrderUpdate(data) {
@@ -120,14 +131,14 @@ service cloud.firestore {
       ])
       && data.keys().hasOnly([
         'orderNumber', 'orderId', 'status', 'paymentStatus', 'paymentMethod',
-        'promisedDeliveryDate', 'destinationCountry', 'shippingMethod',
-        'carrier', 'trackingNumber', 'trackingUrl', 'createdAt', 'updatedAt', 'events'
+        'promisedDeliveryDate', 'destinationCountry', 'shippingMethod', 'carrier',
+        'trackingNumber', 'trackingUrl', 'createdAt', 'updatedAt', 'events'
       ])
       && data.orderNumber is string && data.orderNumber.size() >= 6 && data.orderNumber.size() <= 40
       && data.orderId is string && data.orderId.size() >= 8 && data.orderId.size() <= 128
       && data.status in ['placed', 'sourcing', 'ordered', 'shipped', 'delivered', 'rto', 'cancelled', 'refunded', 'disputed']
       && data.paymentStatus is string && data.paymentStatus.size() <= 40
-      && data.paymentMethod in ['cod', 'card']
+      && data.paymentMethod in ['cod', 'card', 'instapay', 'wallet']
       && data.promisedDeliveryDate is string && data.promisedDeliveryDate.size() <= 40
       && data.destinationCountry is string && data.destinationCountry.size() <= 60
       && data.carrier is string && data.carrier.size() <= 80
@@ -154,15 +165,30 @@ service cloud.firestore {
       && data.createdAt == request.time;
     }
 
+    function isValidNewsletterCreate(data) {
+      return data.keys().hasAll(['email', 'locale', 'createdAt'])
+      && data.keys().hasOnly(['email', 'locale', 'createdAt'])
+      && data.email is string && data.email.size() >= 5 && data.email.size() <= 160
+      && data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
+      && data.locale in ['ar', 'en']
+      && data.createdAt == request.time;
+    }
+
     // Default deny catch-all
     match /{document=**} {
       allow read, write: if false;
     }
 
-    // Startup connection test document
+    // Startup connection & health check document
     match /test/connection {
       allow get: if true;
       allow list, write: if false;
+    }
+
+    // Admin UID directory (managed out-of-band via console/Admin SDK)
+    match /admins/{uid} {
+      allow get: if isSignedIn() && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
     }
 
     // Live products readable publicly; drafts & writes admin-only
@@ -173,11 +199,24 @@ service cloud.firestore {
       allow delete: if isAdmin() && isValidId(productId);
     }
 
-    // Orders contain PII: write-once create from checkout, read/update admin-only
+    // Customer profile & addresses
+    match /customers/{userId} {
+      allow get, list: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow create, update: if isSignedIn() && request.auth.uid == userId;
+      allow delete: if isAdmin();
+
+      match /addresses/{addressId} {
+        allow get, list: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+        allow create, update, delete: if isSignedIn() && request.auth.uid == userId && isValidId(addressId);
+      }
+    }
+
+    // Orders contain PII: write-once create from checkout, read own orders for signed-in customer, admin-only management
     match /orders/{orderId} {
-      allow get: if isAdmin() && isValidId(orderId);
-      allow list: if isAdmin();
-      allow create: if isValidId(orderId) && isValidOrderCreate(incoming());
+      allow get: if isAdmin() || (isSignedIn() && resource.data.customerId == request.auth.uid);
+      allow list: if isAdmin() || (isSignedIn() && resource.data.customerId == request.auth.uid);
+      allow create: if isValidId(orderId) && isValidOrderCreate(incoming())
+        && (!incoming().keys().hasAny(['customerId']) || incoming().customerId == null || (isSignedIn() && incoming().customerId == request.auth.uid));
       allow update: if isAdmin()
         && isValidId(orderId)
         && isValidOrderUpdate(incoming())
@@ -186,7 +225,7 @@ service cloud.firestore {
       allow delete: if false;
 
       match /events/{eventId} {
-        allow get, list: if isAdmin();
+        allow get, list: if isAdmin() || (isSignedIn() && get(/databases/$(database)/documents/orders/$(orderId)).data.customerId == request.auth.uid);
         allow create: if isValidId(eventId)
           && isValidOrderEvent(incoming())
           && (isAdmin() || (incoming().from == 'none' && incoming().to == 'placed' && existsAfter(/databases/$(database)/documents/orders/$(orderId))));
@@ -194,7 +233,7 @@ service cloud.firestore {
       }
     }
 
-    // Public-safe non-PII tracking projection keyed by ORDERNUMBER_PHONELAST4
+    // Private tracking projection: single-doc get keyed by {orderNumber}_{phoneLast4}, zero list scraping
     match /order_tracking/{lookupId} {
       allow get: if isValidId(lookupId);
       allow list: if isAdmin();
@@ -206,7 +245,7 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // Customer bespoke sourcing requests
+    // Customer bespoke sourcing requests & restock notifications
     match /demands/{demandId} {
       allow get, list: if isAdmin();
       allow create: if isValidId(demandId) && isValidDemandCreate(incoming());
@@ -214,10 +253,20 @@ service cloud.firestore {
       allow delete: if isAdmin() && isValidId(demandId);
     }
 
-    // Back-office, buying agent, and self-learning collections: admin-only
-    match /settings/{docId} {
-      allow read, write: if isAdmin();
+    // Newsletter subscriptions (public create-only, admin read/delete)
+    match /newsletter/{subId} {
+      allow get, list, delete: if isAdmin();
+      allow create: if isValidId(subId) && isValidNewsletterCreate(incoming());
+      allow update: if false;
     }
+
+    // Public storefront settings doc vs admin-only back-office settings
+    match /settings/{docId} {
+      allow get: if docId == 'store' || isAdmin();
+      allow list, write: if isAdmin();
+    }
+
+    // Back-office, buying agent & self-learning collections: strictly admin-only
     match /suppliers/{supplierId} {
       allow read, write: if isAdmin();
     }

@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import { buildLocaleMetadata } from '@/lib/seo';
-import type { Locale } from '@/types/maat';
 
 export async function generateMetadata({
   params,
@@ -9,12 +8,14 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { locale } = await params;
   return buildLocaleMetadata({
-    locale: (locale === 'en' ? 'en' : 'ar') as Locale,
+    locale: locale === 'en' ? 'en' : 'ar',
     path: '/demand',
-    titleAr: 'طلب خاص | ماعت · MAAT',
-    titleEn: 'Request Object | MAAT · ماعت',
-    descAr: 'اطلب توفير قطعة غير متاحة حالياً في الكتالوج بموعد وصول وسعر محددين.',
-    descEn: 'Request an unstocked object with verified sourcing and shortest shipping time.',
+    titleAr: 'اطلب قطعة محددة | ماعت',
+    titleEn: 'Request an Object | MAAT',
+    descAr:
+      'سجّل مواصفات القطعة التي تبحث عنها لنبحث لك عن توفيرها بأقصر وقت شحن وسعر واضح.',
+    descEn:
+      'Submit the specifications of an unstocked object for direct sourcing with transparent lead times.',
   });
 }
 

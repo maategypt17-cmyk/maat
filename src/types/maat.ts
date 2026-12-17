@@ -61,12 +61,38 @@ export interface Product {
   material?: LocalizedText;
   dimensions?: LocalizedText;
   boxContents?: LocalizedText;
+  story?: LocalizedText;
+  care?: LocalizedText;
+  origin?: string;
+  weightGrams?: number;
+  seo?: {
+    title?: LocalizedText;
+    description?: LocalizedText;
+  };
   reviews?: ProductReview[];
   offerId: string;
   featuredRank?: number;
   status: 'draft' | 'live' | 'archived';
   createdAt?: string;
   updatedAt?: string;
+}
+
+export interface StoreSettings {
+  supportEmail: string;
+  whatsappNumber: string;
+  phone: string;
+  addressAr: string;
+  addressEn: string;
+  workingHoursAr: string;
+  workingHoursEn: string;
+  legalNameAr: string;
+  legalNameEn: string;
+  commercialRegister: string;
+  taxId: string;
+  freeShippingThresholdEgp: number;
+  codFeeEgp: number;
+  instaPayHandle: string;
+  walletNumber: string;
 }
 
 export interface CartItem {
@@ -85,10 +111,12 @@ export interface CartItem {
 
 export interface OrderCustomer {
   name: string;
+  email?: string;
   phone: string;
   address: string;
   city: string;
   governorate: string;
+  deliveryNotes?: string;
 }
 
 export interface OrderItem {
@@ -122,7 +150,7 @@ export interface Order {
   shipping: number;
   codFee: number;
   total: number;
-  paymentMethod: 'cod' | 'card';
+  paymentMethod: 'cod' | 'card' | 'instapay' | 'wallet';
   paymentStatus: string;
   customer: OrderCustomer;
   promisedDeliveryDate: string;
@@ -147,7 +175,7 @@ export interface OrderTrackingProjection {
   orderId: string;
   status: OrderStatus;
   paymentStatus: string;
-  paymentMethod: 'cod' | 'card';
+  paymentMethod: 'cod' | 'card' | 'instapay' | 'wallet';
   promisedDeliveryDate: string;
   destinationCountry: DestinationCountry;
   shippingMethod?: ShippingMethod;

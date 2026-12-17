@@ -162,16 +162,54 @@ export function calculateShippingEgp(
   return base;
 }
 
+export function calculateEffectiveShippingEgp(
+  destination: DestinationCountry,
+  shippingMethod: ShippingMethod,
+  subtotalEgp: number,
+  freeShippingThresholdEgp: number,
+): number {
+  if (
+    destination.startsWith('EG') &&
+    shippingMethod === 'standard' &&
+    freeShippingThresholdEgp > 0 &&
+    subtotalEgp >= freeShippingThresholdEgp
+  ) {
+    return 0;
+  }
+  return calculateShippingEgp(destination, shippingMethod);
+}
+
 export function isCodEligible(destination: DestinationCountry): boolean {
   return destination === 'EG_CAIRO' || destination === 'EG_OTHER';
 }
 
 export function calculateCodFeeEgp(
   destination: DestinationCountry,
-  paymentMethod: 'cod' | 'card',
+  paymentMethod: 'cod' | 'card' | 'instapay' | 'wallet',
+  codFeeOverride?: number,
 ): number {
   if (paymentMethod !== 'cod') return 0;
-  return isCodEligible(destination) ? EGYPT_COD_FEE_EGP : 0;
+  const fee =
+    typeof codFeeOverride === 'number' && codFeeOverride >= 0
+      ? codFeeOverride
+      : EGYPT_COD_FEE_EGP;
+  return isCodEligible(destination) ? fee : 0;
+}
+
+export function isValidEgyptianMobile(phone: string): boolean {
+  const normalized = phone.replace(/[\s\-()]/g, '');
+  return /^(?:\+?20)?0?1[0125]\d{8}$/.test(normalized);
+}
+
+export function isValidPhoneForDestination(
+  phone: string,
+  destination: DestinationCountry,
+): boolean {
+  if (destination === 'EG_CAIRO' || destination === 'EG_OTHER') {
+    return isValidEgyptianMobile(phone);
+  }
+  const digits = phone.replace(/\D/g, '');
+  return digits.length >= 7 && digits.length <= 16;
 }
 
 export function isOrderDelayed(

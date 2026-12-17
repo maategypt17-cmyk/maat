@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import { buildLocaleMetadata } from '@/lib/seo';
-import type { Locale } from '@/types/maat';
 
 export async function generateMetadata({
   params,
@@ -9,12 +8,12 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { locale } = await params;
   return buildLocaleMetadata({
-    locale: (locale === 'en' ? 'en' : 'ar') as Locale,
+    locale: locale === 'en' ? 'en' : 'ar',
     path: '/about',
-    titleAr: 'عن ماعت | MAAT',
-    titleEn: 'About | MAAT · ماعت',
-    descAr: 'تستمد الدار اسمها من مفهوم ماعت المصري القديم: الصدق والاتزان والنظام.',
-    descEn: 'Named after the ancient Egyptian principle of truth, balance, and order.',
+    titleAr: 'عن الدار | ماعت',
+    titleEn: 'About the House | MAAT',
+    descAr: 'عن دار ماعت في القاهرة: الصدق والاتزان والنظام في الخامة والسعر وموعد التسليم.',
+    descEn: 'About MAAT in Cairo: truth, balance, and order in verified materials and delivery windows.',
   });
 }
 

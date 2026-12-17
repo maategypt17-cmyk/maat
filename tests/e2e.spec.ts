@@ -1,9 +1,23 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 
 const BASE = process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:3000';
 
+async function openMobileDrawer(page: Page) {
+  const menuBtn = page.locator('button[aria-controls="mobile-nav-drawer"]');
+  await expect(menuBtn).toBeVisible({ timeout: 25000 });
+  await expect(async () => {
+    const expanded = await menuBtn.getAttribute('aria-expanded');
+    if (expanded !== 'true') {
+      await menuBtn.click();
+    }
+    await expect(menuBtn).toHaveAttribute('aria-expanded', 'true', {
+      timeout: 1500,
+    });
+  }).toPass({ timeout: 20000 });
+}
+
 test.describe('MAAT Storefront & API Verification', () => {
-  test('Arabic home is RTL with hreflang, canonical, OG tags, and zero overflow at 390/768/1280px', async ({
+  test('Arabic home is RTL with hreflang, canonical, OG tags, zero /admin link, and zero overflow at 390/768/1280px', async ({
     page,
   }) => {
     const errors: string[] = [];
@@ -16,14 +30,17 @@ test.describe('MAAT Storefront & API Verification', () => {
     ]) {
       await page.setViewportSize({ width: vp.width, height: vp.height });
       await page.goto(`${BASE}/ar`, { waitUntil: 'domcontentloaded' });
-      await expect(page.locator('h1')).toContainText('الدار هادئة الآن', {
-        timeout: 25000,
-      });
+      await expect(page.locator('h1')).toContainText(
+        /الدار تُجهّز إصدارها الأول|توازن الشكل/,
+        { timeout: 25000 },
+      );
 
       const dir = await page.locator('html').getAttribute('dir');
       const lang = await page.locator('html').getAttribute('lang');
       expect(dir).toBe('rtl');
       expect(lang).toBe('ar');
+
+      await expect(page.locator('a[href*="/admin"]')).toHaveCount(0);
 
       const overflow = await page.evaluate(
         () =>
@@ -32,7 +49,6 @@ test.describe('MAAT Storefront & API Verification', () => {
       );
       expect(overflow).toBe(false);
 
-      // Verify tap targets in header are at least 40px tall
       const smallHeaderControls = await page.evaluate(() => {
         const els = Array.from(
           document.querySelectorAll('header a, header button, header select'),
@@ -68,16 +84,19 @@ test.describe('MAAT Storefront & API Verification', () => {
     expect(errors).toEqual([]);
   });
 
-  test('English home is LTR with currency switcher and zero overflow at 390px', async ({
+  test('English home is LTR with currency switcher in mobile drawer and zero overflow at 390px', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(`${BASE}/en`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${BASE}/en`, { waitUntil: 'load' });
     await expect(page.locator('h1')).toBeVisible({ timeout: 25000 });
 
     const dir = await page.locator('html').getAttribute('dir');
     expect(dir).toBe('ltr');
-    await expect(page.locator('select')).toBeVisible();
+
+    await openMobileDrawer(page);
+    await expect(page.locator('#mobile-nav-drawer select')).toBeVisible();
+
     const overflow = await page.evaluate(
       () =>
         document.documentElement.scrollWidth >
@@ -86,7 +105,7 @@ test.describe('MAAT Storefront & API Verification', () => {
     expect(overflow).toBe(false);
   });
 
-  test('All routes render cleanly without overflow and tracking requires phone last 4', async ({
+  test('All routes render cleanly without overflow, no /admin links, and tracking/checkout validate inputs', async ({
     page,
   }) => {
     const errors: string[] = [];
@@ -102,19 +121,27 @@ test.describe('MAAT Storefront & API Verification', () => {
       '/ar/returns',
       '/ar/about',
       '/ar/policies',
+      '/ar/faq',
+      '/ar/size-guide',
       '/offline',
       '/admin',
     ];
     for (const r of routes) {
       await page.goto(`${BASE}${r}`, { waitUntil: 'domcontentloaded' });
       await expect(page.locator('h1')).toBeVisible({ timeout: 25000 });
+      if (r !== '/admin') {
+        await expect(page.locator('a[href*="/admin"]')).toHaveCount(0);
+      }
       const overflow = await page.evaluate(
         () =>
           document.documentElement.scrollWidth >
           document.documentElement.clientWidth,
       );
-      expect(overflow).toBe(false);
+      expect(overflow, `Overflow detected on ${r}`).toBe(false);
     }
+
+    await page.goto(`${BASE}/ar/policies`, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('table')).toBeVisible();
 
     await page.goto(`${BASE}/ar/tracking`, { waitUntil: 'domcontentloaded' });
     const phoneSuffixInput = page.locator(
@@ -125,7 +152,7 @@ test.describe('MAAT Storefront & API Verification', () => {
     expect(errors).toEqual([]);
   });
 
-  test('PWA manifest, service worker, icons, SEO files, and API guardrails work', async ({
+  test('PWA manifest, service worker, icons, SEO files, health, and API guardrails work', async ({
     request,
   }) => {
     const endpoints200 = [
@@ -139,12 +166,18 @@ test.describe('MAAT Storefront & API Verification', () => {
       '/sitemap.xml',
       '/api/rates',
       '/api/payment/status',
+      '/api/health',
     ];
 
     for (const ep of endpoints200) {
       const res = await request.get(`${BASE}${ep}`);
       expect(res.status(), `Expected 200 for ${ep}`).toBe(200);
     }
+
+    const healthJson = (await (await request.get(`${BASE}/api/health`)).json()) as {
+      ok: boolean;
+    };
+    expect(healthJson.ok).toBe(true);
 
     const payRes = await request.get(`${BASE}/api/payment/status`);
     const payJson = (await payRes.json()) as { paymobConnected: boolean };
@@ -172,38 +205,38 @@ test.describe('MAAT Storefront & API Verification', () => {
       (window as unknown as Record<string, unknown>).__installPromptCalls = 0;
     });
 
-    // Desktop viewports: 768px and 1280px (button visible next to bag)
     for (const vp of [
       { width: 768, height: 1024 },
       { width: 1280, height: 800 },
     ]) {
       await page.setViewportSize(vp);
-      await page.goto(`${BASE}/ar`, { waitUntil: 'domcontentloaded' });
+      await page.goto(`${BASE}/ar`, { waitUntil: 'load' });
       await expect(page.locator('h1')).toBeVisible({ timeout: 25000 });
 
-      await page.evaluate(() => {
-        const ev = new Event('beforeinstallprompt', { cancelable: true });
-        (ev as unknown as { prompt: () => Promise<void> }).prompt = async () => {
-          (window as unknown as Record<string, number>).__installPromptCalls += 1;
-        };
-        Object.defineProperty(ev, 'userChoice', {
-          get: () =>
-            Promise.resolve({
-              outcome:
-                (window as unknown as Record<string, string>)
-                  .__installPromptOutcome || 'dismissed',
-              platform: 'web',
-            }),
-        });
-        window.dispatchEvent(ev);
-      });
-
       const btn = page.locator('header [data-testid="pwa-install-button"]').first();
-      await expect(btn).toBeVisible();
+      await expect(async () => {
+        await page.evaluate(() => {
+          const ev = new Event('beforeinstallprompt', { cancelable: true });
+          (ev as unknown as { prompt: () => Promise<void> }).prompt = async () => {
+            (window as unknown as Record<string, number>).__installPromptCalls += 1;
+          };
+          Object.defineProperty(ev, 'userChoice', {
+            get: () =>
+              Promise.resolve({
+                outcome:
+                  (window as unknown as Record<string, string>)
+                    .__installPromptOutcome || 'dismissed',
+                platform: 'web',
+              }),
+          });
+          window.dispatchEvent(ev);
+        });
+        await expect(btn).toBeVisible({ timeout: 1000 });
+      }).toPass({ timeout: 15000 });
+
       await expect(btn).toContainText('تثبيت التطبيق');
       expect(await btn.getAttribute('aria-label')).toBe('تثبيت التطبيق');
 
-      // Check zero horizontal overflow & zero overlap among visible header items
       const overlapCount = await page.evaluate(() => {
         const items = Array.from(
           document.querySelectorAll('header a, header button, header select'),
@@ -236,7 +269,6 @@ test.describe('MAAT Storefront & API Verification', () => {
       ).toBe(true);
     }
 
-    // Dismiss stays visible, accept hides button
     const desktopBtn = page
       .locator('header [data-testid="pwa-install-button"]')
       .first();
@@ -250,32 +282,30 @@ test.describe('MAAT Storefront & API Verification', () => {
     await desktopBtn.click();
     await expect(desktopBtn).toBeHidden();
 
-    // Mobile viewports: 320px and 390px inside mobile drawer
     for (const vp of [
       { width: 320, height: 640 },
       { width: 390, height: 844 },
     ]) {
       await page.setViewportSize(vp);
-      await page.goto(`${BASE}/en`, { waitUntil: 'domcontentloaded' });
+      await page.goto(`${BASE}/en`, { waitUntil: 'load' });
       await expect(page.locator('h1')).toBeVisible({ timeout: 25000 });
 
-      await page.evaluate(() => {
-        const ev = new Event('beforeinstallprompt', { cancelable: true });
-        (ev as unknown as { prompt: () => Promise<void> }).prompt = async () => {};
-        Object.defineProperty(ev, 'userChoice', {
-          value: Promise.resolve({ outcome: 'dismissed', platform: 'web' }),
-        });
-        window.dispatchEvent(ev);
-      });
-
-      const menuBtn = page.locator('button[aria-controls="mobile-nav-drawer"]');
-      await expect(menuBtn).toBeVisible();
-      await menuBtn.click();
-
+      await openMobileDrawer(page);
       const drawerBtn = page.locator(
         '#mobile-nav-drawer [data-testid="pwa-install-button"]',
       );
-      await expect(drawerBtn).toBeVisible();
+      await expect(async () => {
+        await page.evaluate(() => {
+          const ev = new Event('beforeinstallprompt', { cancelable: true });
+          (ev as unknown as { prompt: () => Promise<void> }).prompt = async () => {};
+          Object.defineProperty(ev, 'userChoice', {
+            value: Promise.resolve({ outcome: 'dismissed', platform: 'web' }),
+          });
+          window.dispatchEvent(ev);
+        });
+        await expect(drawerBtn).toBeVisible({ timeout: 1000 });
+      }).toPass({ timeout: 15000 });
+
       await expect(drawerBtn).toContainText('Install app');
       expect(await drawerBtn.getAttribute('aria-label')).toBe('Install app');
 
@@ -311,7 +341,7 @@ test.describe('MAAT Storefront & API Verification', () => {
     });
 
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto(`${BASE}/ar`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${BASE}/ar`, { waitUntil: 'load' });
     await expect(page.locator('h1')).toBeVisible({ timeout: 25000 });
 
     await page.evaluate(() => {
@@ -335,13 +365,13 @@ test.describe('MAAT Storefront & API Verification', () => {
     const page = await context.newPage();
 
     // Arabic RTL
-    await page.goto(`${BASE}/ar`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${BASE}/ar`, { waitUntil: 'load' });
     await expect(page.locator('h1')).toBeVisible({ timeout: 25000 });
-    await page.locator('button[aria-controls="mobile-nav-drawer"]').click();
+    await openMobileDrawer(page);
     const arInstall = page.locator(
       '#mobile-nav-drawer [data-testid="pwa-install-button"]',
     );
-    await expect(arInstall).toBeVisible();
+    await expect(arInstall).toBeVisible({ timeout: 10000 });
     await arInstall.click();
 
     const arSheet = page.locator('[data-testid="ios-install-sheet"]');
@@ -354,12 +384,13 @@ test.describe('MAAT Storefront & API Verification', () => {
     await expect(arSheet).toBeHidden();
 
     // English LTR
-    await page.goto(`${BASE}/en`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${BASE}/en`, { waitUntil: 'load' });
     await expect(page.locator('h1')).toBeVisible({ timeout: 25000 });
-    await page.locator('button[aria-controls="mobile-nav-drawer"]').click();
+    await openMobileDrawer(page);
     const enInstall = page.locator(
       '#mobile-nav-drawer [data-testid="pwa-install-button"]',
     );
+    await expect(enInstall).toBeVisible({ timeout: 10000 });
     await enInstall.click();
 
     const enSheet = page.locator('[data-testid="ios-install-sheet"]');
@@ -373,9 +404,15 @@ test.describe('MAAT Storefront & API Verification', () => {
   test('/account renders the signed-out card when signed out', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto(`${BASE}/en/account`, { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('h1', { hasText: 'Account' })).toBeVisible({ timeout: 25000 });
-    await expect(page.locator('button', { hasText: 'Continue with Google' })).toBeVisible();
+    await expect(page.locator('h1', { hasText: 'Account' })).toBeVisible({
+      timeout: 25000,
+    });
+    await expect(
+      page.locator('button', { hasText: 'Continue with Google' }),
+    ).toBeVisible();
     await expect(page.locator('input[type="email"]')).toBeVisible();
-    await expect(page.locator('button', { hasText: 'Send sign-in link' })).toBeVisible();
+    await expect(
+      page.locator('button', { hasText: 'Send sign-in link' }),
+    ).toBeVisible();
   });
 });

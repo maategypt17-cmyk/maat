@@ -28,10 +28,26 @@ function collectValues(obj: Record<string, unknown>): string[] {
 }
 
 describe('Bilingual message catalogs', () => {
-  it('have identical keys in ar.json and en.json', () => {
+  it('have identical keys in ar.json and en.json with non-empty values', () => {
     const arKeys = flattenKeys(arMessages as Record<string, unknown>);
     const enKeys = flattenKeys(enMessages as Record<string, unknown>);
     expect(arKeys).toEqual(enKeys);
+
+    const arEmpty = collectValues(arMessages as Record<string, unknown>).filter(
+      (v) => v.trim().length === 0,
+    );
+    const enEmpty = collectValues(enMessages as Record<string, unknown>).filter(
+      (v) => v.trim().length === 0,
+    );
+    expect(arEmpty).toEqual([]);
+    expect(enEmpty).toEqual([]);
+  });
+
+  it('enforce privacy policy parity across Arabic and English', () => {
+    expect(arMessages.policies.privacyBody).toContain('لا تُباع');
+    expect(enMessages.policies.privacyBody.toLowerCase()).toContain(
+      'do not sell',
+    );
   });
 
   it('contain no forbidden pre-order, lorem, or countdown strings', () => {

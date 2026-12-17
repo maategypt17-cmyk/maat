@@ -18,6 +18,7 @@ import {
 import {
   adminDeleteProduct,
   adminGetGuardrails,
+  adminGetStoreSettings,
   adminListAgentSpends,
   adminListAllProducts,
   adminListDemands,
@@ -28,6 +29,7 @@ import {
   adminListSuppliers,
   adminSaveDailyCapUsd,
   adminSaveProduct,
+  adminSaveStoreSettings,
   adminSaveSupplier,
   adminUpdateDemandStatus,
   adminUpdateOrderStatus,
@@ -40,6 +42,8 @@ import {
   computeRemainingDailyCapUsd,
   getCairoDayKey,
 } from '@/lib/buying-agent';
+import { STARTER_CATALOGUE_DRAFTS } from '@/lib/starter-catalogue';
+import { DEFAULT_STORE_SETTINGS } from '@/lib/store-settings';
 import type {
   AgentCandidate,
   AgentSpend,
@@ -52,11 +56,18 @@ import type {
   ProductVariant,
   PurchaseOutcome,
   RuleChange,
+  StoreSettings,
   Supplier,
   SupplierRule,
 } from '@/types/maat';
 
-type AdminTab = 'products' | 'orders' | 'demands' | 'agent' | 'learning';
+type AdminTab =
+  | 'products'
+  | 'orders'
+  | 'demands'
+  | 'agent'
+  | 'learning'
+  | 'settings';
 
 const ORDER_STATUSES: OrderStatus[] = [
   'placed',
@@ -100,6 +111,8 @@ export default function AdminPage() {
 
   const [loadingData, setLoadingData] = useState(false);
   const [feedback, setFeedback] = useState('');
+  const [publishingStarter, setPublishingStarter] = useState(false);
+  const [previewDrafts, setPreviewDrafts] = useState(false);
 
   // Product editor state
   const [editingId, setEditingId] = useState<string>('');
@@ -121,6 +134,16 @@ export default function AdminPage() {
   const [dimensionsEn, setDimensionsEn] = useState('');
   const [boxAr, setBoxAr] = useState('');
   const [boxEn, setBoxEn] = useState('');
+  const [storyAr, setStoryAr] = useState('');
+  const [storyEn, setStoryEn] = useState('');
+  const [careAr, setCareAr] = useState('');
+  const [careEn, setCareEn] = useState('');
+  const [origin, setOrigin] = useState('');
+  const [weightGrams, setWeightGrams] = useState('');
+  const [seoTitleAr, setSeoTitleAr] = useState('');
+  const [seoTitleEn, setSeoTitleEn] = useState('');
+  const [seoDescAr, setSeoDescAr] = useState('');
+  const [seoDescEn, setSeoDescEn] = useState('');
   const [variants, setVariants] = useState<ProductVariant[]>([EMPTY_VARIANT]);
 
   // Order editor state
@@ -170,6 +193,12 @@ export default function AdminPage() {
   const [outcomeNotes, setOutcomeNotes] = useState('');
   const [learningBusy, setLearningBusy] = useState(false);
 
+  // Store settings state
+  const [storeSettings, setStoreSettings] = useState<StoreSettings>(
+    DEFAULT_STORE_SETTINGS,
+  );
+  const [savingSettings, setSavingSettings] = useState(false);
+
   const isAuthorizedAdmin =
     Boolean(user) &&
     user?.emailVerified === true &&
@@ -193,6 +222,15 @@ export default function AdminPage() {
         });
     }
 
+    try {
+      const stored =
+        window.localStorage.getItem('maat_preview_drafts') === '1' ||
+        window.sessionStorage.getItem('maat_preview_drafts') === '1';
+      setPreviewDrafts(stored);
+    } catch {
+      // Ignore storage error
+    }
+
     const unsub = onAuthStateChanged(auth, (u) => {
       setUser(u);
       setAuthReady(true);
@@ -204,7 +242,7 @@ export default function AdminPage() {
     if (!isAuthorizedAdmin) return;
     setLoadingData(true);
     try {
-      const [prods, ords, dems, gr, sups, sp, outs, rules, changes] =
+      const [prods, ords, dems, gr, sups, sp, outs, rules, changes, stg] =
         await Promise.all([
           adminListAllProducts(),
           adminListOrders(),
@@ -215,6 +253,7 @@ export default function AdminPage() {
           adminListPurchaseOutcomes(),
           adminListSupplierRules(),
           adminListRuleChanges(),
+          adminGetStoreSettings(),
         ]);
       setProducts(prods);
       setOrders(ords);
@@ -230,6 +269,7 @@ export default function AdminPage() {
       setOutcomes(outs);
       setSupplierRules(rules);
       setRuleChanges(changes);
+      setStoreSettings(stg);
     } catch (err) {
       setFeedback(err instanceof Error ? err.message : String(err));
     } finally {
@@ -299,6 +339,16 @@ export default function AdminPage() {
     setDimensionsEn('');
     setBoxAr('');
     setBoxEn('');
+    setStoryAr('');
+    setStoryEn('');
+    setCareAr('');
+    setCareEn('');
+    setOrigin('');
+    setWeightGrams('');
+    setSeoTitleAr('');
+    setSeoTitleEn('');
+    setSeoDescAr('');
+    setSeoDescEn('');
     setVariants([EMPTY_VARIANT]);
   };
 
@@ -322,13 +372,33 @@ export default function AdminPage() {
     setDimensionsEn(p.dimensions?.en ?? '');
     setBoxAr(p.boxContents?.ar ?? '');
     setBoxEn(p.boxContents?.en ?? '');
+    setStoryAr(p.story?.ar ?? '');
+    setStoryEn(p.story?.en ?? '');
+    setCareAr(p.care?.ar ?? '');
+    setCareEn(p.care?.en ?? '');
+    setOrigin(p.origin ?? '');
+    setWeightGrams(p.weightGrams ? String(p.weightGrams) : '');
+    setSeoTitleAr(p.seo?.title?.ar ?? '');
+    setSeoTitleEn(p.seo?.title?.en ?? '');
+    setSeoDescAr(p.seo?.description?.ar ?? '');
+    setSeoDescEn(p.seo?.description?.en ?? '');
     setVariants(p.variants.length > 0 ? p.variants : [EMPTY_VARIANT]);
   };
 
   const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     setFeedback('');
+    if (
+      status === 'live' &&
+      (!titleAr.trim() || !titleEn.trim() || !descAr.trim() || !descEn.trim())
+    ) {
+      setFeedback(
+        'Cannot publish live product: Arabic and English titles and descriptions are all required.',
+      );
+      return;
+    }
     try {
+      const parsedWeight = Number(weightGrams);
       const id = await adminSaveProduct({
         id: editingId || undefined,
         slug,
@@ -347,6 +417,20 @@ export default function AdminPage() {
         material: { ar: materialAr, en: materialEn },
         dimensions: { ar: dimensionsAr, en: dimensionsEn },
         boxContents: { ar: boxAr, en: boxEn },
+        story: { ar: storyAr, en: storyEn },
+        care: { ar: careAr, en: careEn },
+        origin: origin.trim() || undefined,
+        weightGrams:
+          Number.isFinite(parsedWeight) && parsedWeight > 0
+            ? Math.round(parsedWeight)
+            : undefined,
+        seo:
+          seoTitleAr || seoTitleEn || seoDescAr || seoDescEn
+            ? {
+                title: { ar: seoTitleAr, en: seoTitleEn },
+                description: { ar: seoDescAr, en: seoDescEn },
+              }
+            : undefined,
         variants,
       });
       setFeedback(`Saved product ${id}`);
@@ -365,6 +449,54 @@ export default function AdminPage() {
       await refreshData();
     } catch (err) {
       setFeedback(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handlePublishStarterCatalogue = async () => {
+    if (publishingStarter) return;
+    setPublishingStarter(true);
+    setFeedback('');
+    try {
+      const existingBySlug = new Map(products.map((p) => [p.slug, p]));
+      let created = 0;
+      let updated = 0;
+      for (const item of STARTER_CATALOGUE_DRAFTS) {
+        const existing = existingBySlug.get(item.slug);
+        await adminSaveProduct({
+          ...item,
+          id: existing?.id ?? item.slug,
+          createdAt: existing?.createdAt,
+        });
+        if (existing) {
+          updated += 1;
+        } else {
+          created += 1;
+        }
+      }
+      setFeedback(
+        `Synced ${STARTER_CATALOGUE_DRAFTS.length} starter draft objects to Firestore (${created} created, ${updated} updated). Review and set status to live when ready.`,
+      );
+      await refreshData();
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : String(err));
+    } finally {
+      setPublishingStarter(false);
+    }
+  };
+
+  const toggleDraftPreview = () => {
+    const next = !previewDrafts;
+    setPreviewDrafts(next);
+    try {
+      if (next) {
+        localStorage.setItem('maat_preview_drafts', '1');
+        sessionStorage.setItem('maat_preview_drafts', '1');
+      } else {
+        localStorage.removeItem('maat_preview_drafts');
+        sessionStorage.removeItem('maat_preview_drafts');
+      }
+    } catch {
+      // Ignore storage error
     }
   };
 
@@ -685,7 +817,14 @@ export default function AdminPage() {
           </a>
           <nav className="flex flex-wrap items-center gap-2 text-[13px]">
             {(
-              ['products', 'orders', 'demands', 'agent', 'learning'] as AdminTab[]
+              [
+                'products',
+                'orders',
+                'demands',
+                'agent',
+                'learning',
+                'settings',
+              ] as AdminTab[]
             ).map((tKey) => (
               <button
                 key={tKey}
@@ -705,7 +844,9 @@ export default function AdminPage() {
                       ? `Demands (${demands.length})`
                       : tKey === 'agent'
                         ? `Buying Agent (${spends.length})`
-                        : `Self-Learning (${ruleChanges.length})`}
+                        : tKey === 'learning'
+                          ? `Self-Learning (${ruleChanges.length})`
+                          : 'Settings'}
               </button>
             ))}
           </nav>
@@ -921,6 +1062,82 @@ export default function AdminPage() {
                   onChange={(e) => setBoxEn(e.target.value)}
                   className="h-10 px-3 bg-transparent border border-[rgba(23,22,20,0.22)]"
                 />
+                <input
+                  placeholder="Origin (e.g. Siwa Oasis, Egypt)"
+                  value={origin}
+                  onChange={(e) => setOrigin(e.target.value)}
+                  className="h-10 px-3 bg-transparent border border-[rgba(23,22,20,0.22)]"
+                />
+                <input
+                  type="number"
+                  min={0}
+                  placeholder="Weight (grams)"
+                  value={weightGrams}
+                  onChange={(e) => setWeightGrams(e.target.value)}
+                  className="h-10 px-3 bg-transparent border border-[rgba(23,22,20,0.22)] tabular-nums"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[13px]">
+                <textarea
+                  rows={2}
+                  dir="rtl"
+                  placeholder="Object story / craft note (AR)"
+                  value={storyAr}
+                  onChange={(e) => setStoryAr(e.target.value)}
+                  className="p-2.5 bg-transparent border border-[rgba(23,22,20,0.22)]"
+                />
+                <textarea
+                  rows={2}
+                  placeholder="Object story / craft note (EN)"
+                  value={storyEn}
+                  onChange={(e) => setStoryEn(e.target.value)}
+                  className="p-2.5 bg-transparent border border-[rgba(23,22,20,0.22)]"
+                />
+                <textarea
+                  rows={2}
+                  dir="rtl"
+                  placeholder="Care instructions (AR)"
+                  value={careAr}
+                  onChange={(e) => setCareAr(e.target.value)}
+                  className="p-2.5 bg-transparent border border-[rgba(23,22,20,0.22)]"
+                />
+                <textarea
+                  rows={2}
+                  placeholder="Care instructions (EN)"
+                  value={careEn}
+                  onChange={(e) => setCareEn(e.target.value)}
+                  className="p-2.5 bg-transparent border border-[rgba(23,22,20,0.22)]"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[13px]">
+                <input
+                  dir="rtl"
+                  placeholder="SEO Title (AR)"
+                  value={seoTitleAr}
+                  onChange={(e) => setSeoTitleAr(e.target.value)}
+                  className="h-10 px-3 bg-transparent border border-[rgba(23,22,20,0.22)]"
+                />
+                <input
+                  placeholder="SEO Title (EN)"
+                  value={seoTitleEn}
+                  onChange={(e) => setSeoTitleEn(e.target.value)}
+                  className="h-10 px-3 bg-transparent border border-[rgba(23,22,20,0.22)]"
+                />
+                <input
+                  dir="rtl"
+                  placeholder="SEO Description (AR)"
+                  value={seoDescAr}
+                  onChange={(e) => setSeoDescAr(e.target.value)}
+                  className="h-10 px-3 bg-transparent border border-[rgba(23,22,20,0.22)]"
+                />
+                <input
+                  placeholder="SEO Description (EN)"
+                  value={seoDescEn}
+                  onChange={(e) => setSeoDescEn(e.target.value)}
+                  className="h-10 px-3 bg-transparent border border-[rgba(23,22,20,0.22)]"
+                />
               </div>
 
               <div className="space-y-2 border-t border-[rgba(23,22,20,0.14)] pt-3">
@@ -1025,9 +1242,55 @@ export default function AdminPage() {
             </form>
 
             <div className="lg:col-span-6 space-y-3">
-              <h2 className="text-[17px] font-normal border-b border-[rgba(23,22,20,0.14)] pb-3">
-                Catalogue ({products.length})
-              </h2>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[rgba(23,22,20,0.14)] pb-3">
+                <h2 className="text-[17px] font-normal">
+                  Catalogue ({products.length})
+                </h2>
+                <div className="flex flex-wrap items-center gap-2 text-[12px]">
+                  <button
+                    type="button"
+                    aria-pressed={previewDrafts}
+                    onClick={toggleDraftPreview}
+                    className={`h-9 px-3 border cursor-pointer ${
+                      previewDrafts
+                        ? 'border-[#785A32] bg-[#785A32] text-[#F6F2EA]'
+                        : 'border-[rgba(23,22,20,0.22)] text-[#171614]'
+                    }`}
+                  >
+                    Preview draft objects{previewDrafts ? ': ON' : ''}
+                  </button>
+                  {previewDrafts && (
+                    <>
+                      <a
+                        href="/ar/collection?preview=drafts"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="h-9 px-3 border border-[#171614] inline-flex items-center text-[#171614]"
+                      >
+                        Open AR Preview
+                      </a>
+                      <a
+                        href="/en/collection?preview=drafts"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="h-9 px-3 border border-[#171614] inline-flex items-center text-[#171614]"
+                      >
+                        Open EN Preview
+                      </a>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    disabled={publishingStarter}
+                    onClick={() => void handlePublishStarterCatalogue()}
+                    className="h-9 px-3 bg-[#171614] text-[#F6F2EA] cursor-pointer disabled:opacity-50"
+                  >
+                    {publishingStarter
+                      ? 'Publishing starter catalogue...'
+                      : 'Publish starter catalogue'}
+                  </button>
+                </div>
+              </div>
               {products.length === 0 ? (
                 <p className="text-[14px] text-[#5A554C]">
                   No products in Firestore yet.
@@ -1849,6 +2112,245 @@ export default function AdminPage() {
               )}
             </section>
           </div>
+        )}
+
+        {/* STORE SETTINGS TAB */}
+        {tab === 'settings' && (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setSavingSettings(true);
+              setFeedback('');
+              try {
+                await adminSaveStoreSettings(storeSettings);
+                setFeedback('Saved settings/store to Firestore.');
+              } catch (err) {
+                setFeedback(err instanceof Error ? err.message : String(err));
+              } finally {
+                setSavingSettings(false);
+              }
+            }}
+            className="max-w-3xl border border-[rgba(23,22,20,0.14)] p-6 space-y-5 text-[13px]"
+          >
+            <h2 className="text-[17px] font-normal border-b border-[rgba(23,22,20,0.14)] pb-3">
+              Store Settings (settings/store)
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <label className="space-y-1">
+                <span className="text-[#5A554C]">Support Email</span>
+                <input
+                  type="email"
+                  value={storeSettings.supportEmail}
+                  onChange={(e) =>
+                    setStoreSettings((s) => ({
+                      ...s,
+                      supportEmail: e.target.value,
+                    }))
+                  }
+                  className="w-full h-10 px-3 bg-transparent border border-[rgba(23,22,20,0.22)]"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-[#5A554C]">WhatsApp Number (+20...)</span>
+                <input
+                  value={storeSettings.whatsappNumber}
+                  onChange={(e) =>
+                    setStoreSettings((s) => ({
+                      ...s,
+                      whatsappNumber: e.target.value,
+                    }))
+                  }
+                  className="w-full h-10 px-3 bg-transparent border border-[rgba(23,22,20,0.22)]"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-[#5A554C]">Phone</span>
+                <input
+                  value={storeSettings.phone}
+                  onChange={(e) =>
+                    setStoreSettings((s) => ({ ...s, phone: e.target.value }))
+                  }
+                  className="w-full h-10 px-3 bg-transparent border border-[rgba(23,22,20,0.22)]"
+                />
+              </label>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <label className="space-y-1">
+                <span className="text-[#5A554C]">Address (AR)</span>
+                <input
+                  dir="rtl"
+                  value={storeSettings.addressAr}
+                  onChange={(e) =>
+                    setStoreSettings((s) => ({
+                      ...s,
+                      addressAr: e.target.value,
+                    }))
+                  }
+                  className="w-full h-10 px-3 bg-transparent border border-[rgba(23,22,20,0.22)]"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-[#5A554C]">Address (EN)</span>
+                <input
+                  value={storeSettings.addressEn}
+                  onChange={(e) =>
+                    setStoreSettings((s) => ({
+                      ...s,
+                      addressEn: e.target.value,
+                    }))
+                  }
+                  className="w-full h-10 px-3 bg-transparent border border-[rgba(23,22,20,0.22)]"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-[#5A554C]">Working Hours (AR)</span>
+                <input
+                  dir="rtl"
+                  value={storeSettings.workingHoursAr}
+                  onChange={(e) =>
+                    setStoreSettings((s) => ({
+                      ...s,
+                      workingHoursAr: e.target.value,
+                    }))
+                  }
+                  className="w-full h-10 px-3 bg-transparent border border-[rgba(23,22,20,0.22)]"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-[#5A554C]">Working Hours (EN)</span>
+                <input
+                  value={storeSettings.workingHoursEn}
+                  onChange={(e) =>
+                    setStoreSettings((s) => ({
+                      ...s,
+                      workingHoursEn: e.target.value,
+                    }))
+                  }
+                  className="w-full h-10 px-3 bg-transparent border border-[rgba(23,22,20,0.22)]"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-[#5A554C]">Legal Entity Name (AR)</span>
+                <input
+                  dir="rtl"
+                  value={storeSettings.legalNameAr}
+                  onChange={(e) =>
+                    setStoreSettings((s) => ({
+                      ...s,
+                      legalNameAr: e.target.value,
+                    }))
+                  }
+                  className="w-full h-10 px-3 bg-transparent border border-[rgba(23,22,20,0.22)]"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-[#5A554C]">Legal Entity Name (EN)</span>
+                <input
+                  value={storeSettings.legalNameEn}
+                  onChange={(e) =>
+                    setStoreSettings((s) => ({
+                      ...s,
+                      legalNameEn: e.target.value,
+                    }))
+                  }
+                  className="w-full h-10 px-3 bg-transparent border border-[rgba(23,22,20,0.22)]"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-[#5A554C]">Commercial Register</span>
+                <input
+                  value={storeSettings.commercialRegister}
+                  onChange={(e) =>
+                    setStoreSettings((s) => ({
+                      ...s,
+                      commercialRegister: e.target.value,
+                    }))
+                  }
+                  className="w-full h-10 px-3 bg-transparent border border-[rgba(23,22,20,0.22)]"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-[#5A554C]">Tax ID</span>
+                <input
+                  value={storeSettings.taxId}
+                  onChange={(e) =>
+                    setStoreSettings((s) => ({ ...s, taxId: e.target.value }))
+                  }
+                  className="w-full h-10 px-3 bg-transparent border border-[rgba(23,22,20,0.22)]"
+                />
+              </label>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+              <label className="space-y-1">
+                <span className="text-[#5A554C]">Free Shipping (EGP)</span>
+                <input
+                  type="number"
+                  min={0}
+                  value={storeSettings.freeShippingThresholdEgp}
+                  onChange={(e) =>
+                    setStoreSettings((s) => ({
+                      ...s,
+                      freeShippingThresholdEgp: Number(e.target.value),
+                    }))
+                  }
+                  className="w-full h-10 px-3 bg-transparent border border-[rgba(23,22,20,0.22)] tabular-nums"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-[#5A554C]">COD Fee (EGP)</span>
+                <input
+                  type="number"
+                  min={0}
+                  value={storeSettings.codFeeEgp}
+                  onChange={(e) =>
+                    setStoreSettings((s) => ({
+                      ...s,
+                      codFeeEgp: Number(e.target.value),
+                    }))
+                  }
+                  className="w-full h-10 px-3 bg-transparent border border-[rgba(23,22,20,0.22)] tabular-nums"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-[#5A554C]">InstaPay Handle</span>
+                <input
+                  placeholder="maat@instapay"
+                  value={storeSettings.instaPayHandle}
+                  onChange={(e) =>
+                    setStoreSettings((s) => ({
+                      ...s,
+                      instaPayHandle: e.target.value,
+                    }))
+                  }
+                  className="w-full h-10 px-3 bg-transparent border border-[rgba(23,22,20,0.22)]"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-[#5A554C]">Mobile Wallet Number</span>
+                <input
+                  placeholder="010..."
+                  value={storeSettings.walletNumber}
+                  onChange={(e) =>
+                    setStoreSettings((s) => ({
+                      ...s,
+                      walletNumber: e.target.value,
+                    }))
+                  }
+                  className="w-full h-10 px-3 bg-transparent border border-[rgba(23,22,20,0.22)]"
+                />
+              </label>
+            </div>
+
+            <button
+              type="submit"
+              disabled={savingSettings}
+              className="h-11 px-8 bg-[#171614] text-[#F6F2EA] text-[13px] cursor-pointer disabled:opacity-50"
+            >
+              {savingSettings ? 'Saving...' : 'Save store settings'}
+            </button>
+          </form>
         )}
       </main>
     </div>

@@ -18,6 +18,29 @@
       },
       "required": ["dailyCapUsd", "perOrderCapUsd", "autoRefundMaxEgp", "marginFloorPct", "adTestDailyUsd", "killWindowDays", "scaleStepPct", "mode", "halt", "updatedAt"]
     },
+    "StoreSettings": {
+      "title": "StoreSettings",
+      "description": "Public storefront contact channels, shipping threshold, COD fee, and payment handles.",
+      "type": "object",
+      "properties": {
+        "supportEmail": { "type": "string", "maxLength": 160 },
+        "whatsappNumber": { "type": "string", "maxLength": 40 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "addressAr": { "type": "string", "maxLength": 200 },
+        "addressEn": { "type": "string", "maxLength": 200 },
+        "workingHoursAr": { "type": "string", "maxLength": 200 },
+        "workingHoursEn": { "type": "string", "maxLength": 200 },
+        "legalNameAr": { "type": "string", "maxLength": 200 },
+        "legalNameEn": { "type": "string", "maxLength": 200 },
+        "commercialRegister": { "type": "string", "maxLength": 80 },
+        "taxId": { "type": "string", "maxLength": 80 },
+        "freeShippingThresholdEgp": { "type": "number" },
+        "codFeeEgp": { "type": "number" },
+        "instaPayHandle": { "type": "string", "maxLength": 120 },
+        "walletNumber": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["freeShippingThresholdEgp", "codFeeEgp"]
+    },
     "Supplier": {
       "title": "Supplier",
       "description": "Whitelisted merchandise supplier record.",
@@ -58,11 +81,20 @@
         "slug": { "type": "string", "maxLength": 140, "pattern": "^[a-z0-9\\-]+$" },
         "title": { "type": "object" },
         "description": { "type": "object" },
+        "category": { "type": "string", "maxLength": 100 },
         "priceEgp": { "type": "number" },
         "images": { "type": "array" },
         "variants": { "type": "array" },
         "deliveryMinDays": { "type": "number" },
         "deliveryMaxDays": { "type": "number" },
+        "material": { "type": "object" },
+        "dimensions": { "type": "object" },
+        "boxContents": { "type": "object" },
+        "story": { "type": "object" },
+        "care": { "type": "object" },
+        "origin": { "type": "string", "maxLength": 160 },
+        "weightGrams": { "type": "number" },
+        "seo": { "type": "object" },
         "offerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "status": { "type": "string", "enum": ["draft", "live", "archived"] }
       },
@@ -73,6 +105,7 @@
       "description": "Customer order created idempotently with promised delivery date and cost snapshot.",
       "type": "object",
       "properties": {
+        "orderNumber": { "type": "string", "maxLength": 40 },
         "createdAt": { "type": "string", "format": "date-time" },
         "locale": { "type": "string", "enum": ["ar", "en"] },
         "currency": { "type": "string", "enum": ["EGP"] },
@@ -81,7 +114,7 @@
         "shipping": { "type": "number" },
         "codFee": { "type": "number" },
         "total": { "type": "number" },
-        "paymentMethod": { "type": "string", "enum": ["cod", "card"] },
+        "paymentMethod": { "type": "string", "enum": ["cod", "card", "instapay", "wallet"] },
         "paymentStatus": { "type": "string", "maxLength": 40 },
         "customer": { "type": "object" },
         "promisedDeliveryDate": { "type": "string", "format": "date-time" },
@@ -91,7 +124,7 @@
         "tracking": { "type": "object" },
         "costSnapshot": { "type": "object" }
       },
-      "required": ["createdAt", "locale", "currency", "items", "subtotal", "shipping", "codFee", "total", "paymentMethod", "paymentStatus", "customer", "promisedDeliveryDate", "status", "idempotencyKey", "supplierOrderIds", "tracking", "costSnapshot"]
+      "required": ["orderNumber", "createdAt", "locale", "currency", "items", "subtotal", "shipping", "codFee", "total", "paymentMethod", "paymentStatus", "customer", "promisedDeliveryDate", "status", "idempotencyKey", "supplierOrderIds", "tracking", "costSnapshot"]
     },
     "OrderEvent": {
       "title": "OrderEvent",
@@ -105,6 +138,34 @@
         "note": { "type": "string", "maxLength": 500 }
       },
       "required": ["at", "from", "to", "actor", "note"]
+    },
+    "Demand": {
+      "title": "Demand",
+      "description": "Customer bespoke sourcing or restock notification request.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 200 },
+        "category": { "type": "string", "maxLength": 100 },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "destinationCountry": { "type": "string", "maxLength": 60 },
+        "budgetEgp": { "type": "number" },
+        "contact": { "type": "string", "maxLength": 160 },
+        "locale": { "type": "string", "enum": ["ar", "en"] },
+        "status": { "type": "string", "enum": ["open", "quoted", "sourced", "closed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "category", "notes", "destinationCountry", "budgetEgp", "contact", "locale", "status", "createdAt"]
+    },
+    "NewsletterSubscription": {
+      "title": "NewsletterSubscription",
+      "description": "Private mailing list signup from the editorial home page.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 160, "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$" },
+        "locale": { "type": "string", "enum": ["ar", "en"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "locale", "createdAt"]
     },
     "SupplierOrder": {
       "title": "SupplierOrder",
@@ -186,47 +247,59 @@
   "firestore": {
     "/settings/guardrails": {
       "schema": { "$ref": "#/entities/Guardrails" },
-      "description": "Global operational guardrails document (server-only access)."
+      "description": "Global operational guardrails document (admin-only)."
+    },
+    "/settings/store": {
+      "schema": { "$ref": "#/entities/StoreSettings" },
+      "description": "Public storefront contact channels and payment/shipping configuration."
     },
     "/suppliers/{supplierId}": {
       "schema": { "$ref": "#/entities/Supplier" },
-      "description": "Supplier records (server-only access)."
+      "description": "Supplier records (admin-only)."
     },
     "/offers/{offerId}": {
       "schema": { "$ref": "#/entities/Offer" },
-      "description": "Sourcing offers (server-only access)."
+      "description": "Sourcing offers (admin-only)."
     },
     "/products/{productId}": {
       "schema": { "$ref": "#/entities/Product" },
-      "description": "Storefront products (server-only access)."
+      "description": "Storefront products (live readable publicly; admin writes)."
     },
     "/orders/{orderId}": {
       "schema": { "$ref": "#/entities/Order" },
-      "description": "Customer orders containing PII and costSnapshot (server-only access)."
+      "description": "Customer orders containing PII and costSnapshot."
     },
     "/orders/{orderId}/events/{eventId}": {
       "schema": { "$ref": "#/entities/OrderEvent" },
-      "description": "Order lifecycle events subcollection (server-only access)."
+      "description": "Order lifecycle events subcollection."
+    },
+    "/demands/{demandId}": {
+      "schema": { "$ref": "#/entities/Demand" },
+      "description": "Customer sourcing and restock notifications."
+    },
+    "/newsletter/{subId}": {
+      "schema": { "$ref": "#/entities/NewsletterSubscription" },
+      "description": "Private editorial release subscriptions."
     },
     "/supplier_orders/{supplierOrderId}": {
       "schema": { "$ref": "#/entities/SupplierOrder" },
-      "description": "Supplier fulfillment orders (server-only access)."
+      "description": "Supplier fulfillment orders (admin-only)."
     },
     "/tracking_events/{trackingEventId}": {
       "schema": { "$ref": "#/entities/TrackingEvent" },
-      "description": "Courier tracking events (server-only access)."
+      "description": "Courier tracking events (admin-only)."
     },
     "/ledger_entries/{ledgerEntryId}": {
       "schema": { "$ref": "#/entities/LedgerEntry" },
-      "description": "Financial ledger entries (server-only access)."
+      "description": "Financial ledger entries (admin-only)."
     },
     "/escalations/{escalationId}": {
       "schema": { "$ref": "#/entities/Escalation" },
-      "description": "Operator escalations (server-only access)."
+      "description": "Operator escalations (admin-only)."
     },
     "/audit_log/{auditLogId}": {
       "schema": { "$ref": "#/entities/AuditLog" },
-      "description": "Audit log records (server-only access)."
+      "description": "Audit log records (admin-only)."
     }
   }
 }

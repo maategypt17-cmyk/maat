@@ -7,6 +7,8 @@ import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { StoreProvider } from '@/components/StoreProvider';
 import { SiteHeader } from '@/components/SiteHeader';
 import { SiteFooter } from '@/components/SiteFooter';
+import { buildLocaleMetadata, getSiteUrl } from '@/lib/seo';
+import { getServerStoreSettings } from '@/lib/server-catalog';
 import type { Locale } from '@/types/maat';
 
 export function generateStaticParams() {
@@ -19,36 +21,18 @@ export async function generateMetadata({
   params: Promise<{ locale: string }>;
 }): Promise<Metadata> {
   const { locale } = await params;
-  const siteUrl =
-    process.env.NEXT_PUBLIC_SITE_URL ||
-    process.env.APP_URL ||
-    'http://localhost:3000';
+  const validLocale: Locale = locale === 'en' ? 'en' : 'ar';
 
-  const isAr = locale === 'ar';
-  const title = isAr ? 'ماعت | MAAT' : 'MAAT | ماعت';
-  const description = isAr
-    ? 'دار مختارة للقطع الفاخرة في مصر بمواصفات صريحة ومواعيد وصول دقيقة.'
-    : 'Calm, exact luxury storefront for curated objects in Egypt — demand-first, bilingual Arabic and English.';
-
-  return {
-    metadataBase: new URL(siteUrl),
-    title,
-    description,
-    openGraph: {
-      title,
-      description,
-      type: 'website',
-      locale: isAr ? 'ar_EG' : 'en_US',
-    },
-    alternates: {
-      canonical: `/${locale}`,
-      languages: {
-        'ar-EG': '/ar',
-        en: '/en',
-        'x-default': '/ar',
-      },
-    },
-  };
+  return buildLocaleMetadata({
+    locale: validLocale,
+    path: '/',
+    titleAr: 'ماعت | MAAT — دار مقتنيات مختارة في القاهرة',
+    titleEn: 'MAAT | ماعت — Curated Architectural Objects in Cairo',
+    descAr:
+      'دار مختارة للقطع الفاخرة في مصر بمواصفات خامة صريحة ومواعيد وصول محسوبة لكل وجهة.',
+    descEn:
+      'Curated luxury storefront in Cairo with verified material specifications and working-day delivery windows.',
+  });
 }
 
 export default async function LocaleLayout({
@@ -63,17 +47,61 @@ export default async function LocaleLayout({
     notFound();
   }
 
-  const messages = await getMessages();
+  const [messages, settings] = await Promise.all([
+    getMessages(),
+    getServerStoreSettings(),
+  ]);
   const dir = locale === 'ar' ? 'rtl' : 'ltr';
+  const siteUrl = getSiteUrl();
+
+  const orgJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'Organization',
+    name: 'MAAT | ماعت',
+    url: siteUrl,
+    logo: `${siteUrl}/pwa-512x512.png`,
+    ...(settings.supportEmail ? { email: settings.supportEmail } : {}),
+    ...(settings.phone ? { telephone: settings.phone } : {}),
+    address: {
+      '@type': 'PostalAddress',
+      addressLocality: 'Cairo',
+      addressCountry: 'EG',
+    },
+  };
+
+  const websiteJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: 'MAAT | ماعت',
+    url: `${siteUrl}/${locale}`,
+    potentialAction: {
+      '@type': 'SearchAction',
+      target: `${siteUrl}/${locale}/collection?q={search_term_string}`,
+      'query-input': 'required name=search_term_string',
+    },
+  };
 
   return (
     <html lang={locale} dir={dir}>
       <body className="min-h-screen flex flex-col bg-[#F6F2EA] text-[#171614] selection:bg-[#785A32]/15">
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(orgJsonLd) }}
+        />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }}
+        />
         <NextIntlClientProvider locale={locale} messages={messages}>
           <ErrorBoundary>
-            <StoreProvider locale={locale as Locale}>
+            <StoreProvider
+              locale={locale as Locale}
+              initialSettings={settings}
+            >
               <SiteHeader locale={locale as Locale} />
-              <main className="flex-1 w-full">{children}</main>
+              <main id="main-content" className="flex-1 w-full">
+                {children}
+              </main>
               <SiteFooter locale={locale as Locale} />
             </StoreProvider>
           </ErrorBoundary>
