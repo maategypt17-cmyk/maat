@@ -9,6 +9,15 @@ export function getSiteUrl(): string {
   return raw.replace(/\/+$/, '');
 }
 
+export function getLocalizedPath(locale: Locale, path: string): string {
+  const cleanPath = path.startsWith('/') ? path : `/${path}`;
+  const suffix = cleanPath === '/' ? '' : cleanPath;
+  if (locale === 'ar') {
+    return suffix || '/';
+  }
+  return `/en${suffix}`;
+}
+
 export function buildLocaleMetadata(params: {
   locale: Locale;
   path: string;
@@ -23,8 +32,9 @@ export function buildLocaleMetadata(params: {
   const isAr = locale === 'ar';
   const title = isAr ? titleAr : titleEn;
   const description = isAr ? descAr : descEn;
-  const cleanPath = path.startsWith('/') ? path : `/${path}`;
-  const suffix = cleanPath === '/' ? '' : cleanPath;
+  const arPath = getLocalizedPath('ar', path);
+  const enPath = getLocalizedPath('en', path);
+  const canonicalPath = isAr ? arPath : enPath;
   const siteUrl = getSiteUrl();
   const ogImageUrl = image
     ? image.startsWith('http')
@@ -48,7 +58,7 @@ export function buildLocaleMetadata(params: {
       title,
       description,
       type: 'website',
-      url: `${siteUrl}/${locale}${suffix}`,
+      url: `${siteUrl}${canonicalPath}`,
       locale: isAr ? 'ar_EG' : 'en_US',
       images: [
         {
@@ -66,11 +76,12 @@ export function buildLocaleMetadata(params: {
       images: [ogImageUrl],
     },
     alternates: {
-      canonical: `/${locale}${suffix}`,
+      canonical: canonicalPath,
       languages: {
-        'ar-EG': `/ar${suffix}`,
-        en: `/en${suffix}`,
-        'x-default': `/ar${suffix}`,
+        ar: arPath,
+        'ar-EG': arPath,
+        en: enPath,
+        'x-default': arPath,
       },
     },
   };

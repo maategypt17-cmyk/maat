@@ -59,6 +59,8 @@ export interface Product {
   deliveryMinDays: number;
   deliveryMaxDays: number;
   material?: LocalizedText;
+  materialGroup?: string;
+  room?: LocalizedText;
   dimensions?: LocalizedText;
   boxContents?: LocalizedText;
   story?: LocalizedText;
@@ -189,14 +191,17 @@ export interface OrderTrackingProjection {
 
 export interface DemandRequest {
   id: string;
+  requesterName?: string;
   title: string;
   normalizedKey?: string;
   category: string;
   notes: string;
   destinationCountry: DestinationCountry;
   budgetEgp: number;
+  budgetRange?: string;
   contact: string;
   referenceUrl?: string;
+  referenceImage?: string;
   locale: Locale;
   status: 'open' | 'reviewing' | 'sourced' | 'closed';
   createdAt: string;

@@ -20,7 +20,7 @@ export default function ConfirmationPage({
   const decoded = decodeURIComponent(orderNumber);
   const t = useTranslations('confirmation');
   const tTrack = useTranslations('tracking');
-  const { locale, currency, rates } = useStore();
+  const { locale, currency, rates, settings } = useStore();
 
   const [summary, setSummary] = useState<{
     orderNumber: string;
@@ -89,6 +89,21 @@ export default function ConfirmationPage({
       )}`
     : `/tracking?order=${encodeURIComponent(decoded)}`;
 
+  const whatsappMessage = summary
+    ? t('whatsappOrderMessage', {
+        orderNumber: summary.orderNumber,
+        total:
+          typeof summary.totalEgp === 'number'
+            ? formatMoney(summary.totalEgp, currency, locale, rates)
+            : summary.orderNumber,
+        date: formatArrivalDate(new Date(summary.promisedDeliveryDate), locale),
+      })
+    : decoded;
+  const whatsappDigits = settings.whatsappNumber.replace(/\D/g, '');
+  const whatsappHref = whatsappDigits
+    ? `https://wa.me/${whatsappDigits}?text=${encodeURIComponent(whatsappMessage)}`
+    : `https://wa.me/?text=${encodeURIComponent(whatsappMessage)}`;
+
   return (
     <div className="mx-auto max-w-[720px] px-4 sm:px-8 py-14 sm:py-20 space-y-8">
       <div className="border-b border-[rgba(23,22,20,0.14)] pb-6 space-y-2">
@@ -133,16 +148,24 @@ export default function ConfirmationPage({
         </dl>
       )}
 
-      <div className="flex flex-col sm:flex-row gap-4 pt-4">
+      <div className="flex flex-col sm:flex-row flex-wrap gap-4 pt-4">
+        <a
+          href={whatsappHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="h-[52px] px-7 bg-[#171614] text-[#F6F2EA] text-[14px] flex items-center justify-center maat-transition hover:opacity-90"
+        >
+          {t('whatsappConfirmCta')}
+        </a>
         <Link
           href={trackingHref}
-          className="h-[52px] px-8 bg-[#171614] text-[#F6F2EA] text-[14px] flex items-center justify-center maat-transition hover:opacity-90"
+          className="h-[52px] px-7 border border-[#171614] text-[#171614] text-[14px] flex items-center justify-center maat-transition hover:bg-[#EFEAE0]"
         >
           {t('trackOrder')}
         </Link>
         <Link
           href="/"
-          className="h-[52px] px-8 border border-[rgba(23,22,20,0.22)] text-[#171614] text-[14px] flex items-center justify-center maat-transition hover:border-[#171614]"
+          className="h-[52px] px-7 border border-[rgba(23,22,20,0.22)] text-[#171614] text-[14px] flex items-center justify-center maat-transition hover:border-[#171614]"
         >
           {t('continueShopping')}
         </Link>

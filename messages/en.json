@@ -24,7 +24,9 @@
     "searchClose": "Close search",
     "searchOverlayPlaceholder": "Search objects or materials...",
     "allResults": "All results",
-    "noQuickMatches": "No live objects match your query."
+    "noQuickMatches": "No live objects match your query.",
+    "primaryAria": "Primary navigation",
+    "mobileNavAria": "Mobile navigation"
   },
   "auth": {
     "googleTitle": "Continue with Google",
@@ -57,7 +59,12 @@
     "city": "City",
     "governorate": "Destination / Governorate",
     "saveAddress": "Save address",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "loading": "Loading...",
+    "or": "or",
+    "profileTitle": "Profile & Contact",
+    "loadingOrders": "Loading orders...",
+    "emailConfirmPrompt": "Please provide your email for confirmation"
   },
   "home": {
     "heroKicker": "Current Edit",
@@ -111,6 +118,8 @@
     "searchLabel": "Search",
     "searchPlaceholder": "Search by object name or material...",
     "filterCategory": "Category",
+    "filterMaterial": "Material",
+    "filterRoom": "Room",
     "filterSize": "Size",
     "filterColor": "Colour",
     "filterPrice": "Price range",
@@ -179,7 +188,9 @@
     "returnsBody": "Returns are accepted within 14 calendar days of delivery via our Returns page.",
     "trustLine1": "Working-day arrival date calculated before checkout",
     "trustLine2": "Cash on delivery inside Egypt or manual bank transfer",
-    "trustLine3": "14-day return window in original unused condition"
+    "trustLine3": "14-day return window in original unused condition",
+    "decreaseQty": "Decrease quantity",
+    "increaseQty": "Increase quantity"
   },
   "destinations": {
     "EG_CAIRO": "Egypt — Cairo & Giza",
@@ -208,7 +219,10 @@
     "stockReducedWarning": "Available stock changed: {title} now has {count} unit(s) remaining.",
     "outOfStockWarning": "{title} is currently unavailable and must be removed before checkout.",
     "completeTheLook": "Complete the look",
-    "whatsappHelp": "Message our Cairo desk on WhatsApp"
+    "whatsappHelp": "Message our Cairo desk on WhatsApp",
+    "decreaseQty": "Decrease quantity",
+    "increaseQty": "Increase quantity",
+    "estimatedArrival": "Estimated arrival {date}"
   },
   "checkout": {
     "title": "Checkout",
@@ -247,7 +261,12 @@
     "submitting": "Recording order...",
     "emptyBag": "Your bag is empty. Add an object before checking out.",
     "errorGeneric": "Unable to record order. Please check your details and try again.",
-    "remove": "Remove"
+    "remove": "Remove",
+    "decreaseQty": "Decrease quantity",
+    "increaseQty": "Increase quantity",
+    "emailOptional": "Email address (optional)",
+    "governoratePlaceholder": "e.g. Cairo, Giza, Alexandria",
+    "codConfirmLabel": "I confirm Cash on Delivery payment of {amount}"
   },
   "confirmation": {
     "title": "Order recorded",
@@ -257,6 +276,8 @@
     "paymentStatusLabel": "Payment status",
     "trackOrder": "Track order status",
     "continueShopping": "Return home",
+    "whatsappConfirmCta": "Confirm order via WhatsApp",
+    "whatsappOrderMessage": "Hello MAAT, confirming my order {orderNumber} totaling {total} with estimated arrival {date}.",
     "notFound": "Tracking summary unavailable. Enter your order number and last 4 phone digits on the Tracking page."
   },
   "tracking": {
@@ -292,19 +313,30 @@
     }
   },
   "demand": {
-    "title": "Request an unstocked object",
-    "subtitle": "Looking for something not currently in our edit? Share the exact details and we will evaluate sourcing with shortest-time shipping and transparent pricing.",
+    "title": "Request an object",
+    "subtitle": "Looking for something not currently in our edit? Share your request details and we will evaluate sourcing with clear pricing and delivery timing.",
+    "requesterName": "Your name",
+    "contactPhone": "Phone number",
     "objectTitle": "Object name or brief description",
     "category": "Category",
-    "notes": "Desired specifications (size, material, colour)",
+    "notes": "What would you like sourced? (size, material, colour)",
     "destination": "Destination country",
     "budget": "Target budget (EGP)",
+    "budgetRange": "Budget range (EGP)",
+    "budgetUnder2000": "Under 2,000 EGP",
+    "budget2000to5000": "2,000 – 5,000 EGP",
+    "budget5000to10000": "5,000 – 10,000 EGP",
+    "budgetOver10000": "Over 10,000 EGP",
+    "photoOptional": "Optional reference photo",
+    "photoHint": "Select a photo from your device (resized automatically before sending).",
+    "photoRemove": "Remove photo",
     "referenceUrl": "Reference link (optional)",
-    "contact": "Phone number or email",
+    "contact": "Phone number",
     "submit": "Submit request",
     "submitting": "Saving request...",
     "successTitle": "Request recorded",
-    "successBody": "Reference {id}. We will contact you once sourcing feasibility is verified."
+    "referenceNumberLabel": "Reference number",
+    "successBody": "Reference {id}. Our desk will reach out to your phone once availability is reviewed."
   },
   "returns": {
     "title": "Returns & Exchanges",
@@ -367,6 +399,7 @@
     "commercialRegLabel": "CR",
     "taxIdLabel": "Tax ID",
     "admin": "Admin",
+    "whatsapp": "WhatsApp",
     "copyright": "MAAT · Cairo"
   },
   "sizeGuide": {

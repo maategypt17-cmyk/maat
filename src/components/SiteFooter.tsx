@@ -146,7 +146,7 @@ export function SiteFooter({ locale }: { locale: Locale }) {
                     rel="noopener noreferrer"
                     className="text-[#785A32] hover:text-[#171614] underline"
                   >
-                    WhatsApp
+                    {t('whatsapp')}
                   </a>
                 </li>
               )}

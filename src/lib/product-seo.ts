@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { buildLocaleMetadata, getSiteUrl } from '@/lib/seo';
+import { buildLocaleMetadata, getLocalizedPath, getSiteUrl } from '@/lib/seo';
 import { DESTINATION_SHIPPING_EGP } from '@/lib/delivery';
 import type { Locale, Product } from '@/types/maat';
 
@@ -45,7 +45,10 @@ export function buildProductStructuredData(product: Product, locale: Locale) {
     product.variants.length > 0
       ? product.variants.reduce((acc, v) => acc + Math.max(0, v.stock), 0)
       : 10;
-  const productUrl = `${siteUrl}/${locale}/collection/${encodeURIComponent(product.slug)}`;
+  const productUrl = `${siteUrl}${getLocalizedPath(
+    locale,
+    `/collection/${encodeURIComponent(product.slug)}`,
+  )}`;
 
   const productJsonLd = {
     '@context': 'https://schema.org',
@@ -128,13 +131,13 @@ export function buildProductStructuredData(product: Product, locale: Locale) {
         '@type': 'ListItem',
         position: 1,
         name: isAr ? 'الرئيسية' : 'Home',
-        item: `${siteUrl}/${locale}`,
+        item: `${siteUrl}${getLocalizedPath(locale, '/')}`,
       },
       {
         '@type': 'ListItem',
         position: 2,
         name: isAr ? 'المجموعة' : 'Collection',
-        item: `${siteUrl}/${locale}/collection`,
+        item: `${siteUrl}${getLocalizedPath(locale, '/collection')}`,
       },
       {
         '@type': 'ListItem',

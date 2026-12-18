@@ -146,7 +146,7 @@ export function SiteHeader({ locale }: { locale: Locale }) {
 
           {/* Desktop primary nav */}
           <nav
-            aria-label="Primary"
+            aria-label={t('primaryAria')}
             className="hidden md:flex items-center md:gap-4 lg:gap-7 text-[13px] text-[#171614]"
           >
             <Link
@@ -296,7 +296,7 @@ export function SiteHeader({ locale }: { locale: Locale }) {
         {drawerOpen && (
           <nav
             id="mobile-nav-drawer"
-            aria-label="Mobile navigation"
+            aria-label={t('mobileNavAria')}
             className="md:hidden border-t border-[rgba(23,22,20,0.14)] bg-[#F6F2EA] px-4 py-4 flex flex-col gap-1.5 text-[14px] text-[#171614]"
           >
             <Link

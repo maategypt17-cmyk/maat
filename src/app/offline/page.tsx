@@ -16,7 +16,7 @@ export default function OfflinePage() {
             and order tracking.
           </p>
           <a
-            href="/ar"
+            href="/"
             className="inline-flex h-11 px-6 bg-[#171614] text-[#F6F2EA] text-sm items-center justify-center"
           >
             إعادة المحاولة · Retry

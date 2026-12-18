@@ -1,5 +1,6 @@
 import firebaseConfig from '../../firebase-applet-config.json';
 import { fromFirestoreValue } from './server-firebase';
+import { mergeWithFirstEdition, resolveFirstEditionBySlug } from './first-edition';
 import type { LocalizedText, Product, StoreSettings } from '@/types/maat';
 
 const FIRESTORE_DOCUMENTS_BASE = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/${firebaseConfig.firestoreDatabaseId}/documents`;
@@ -53,6 +54,8 @@ function mapPlainProduct(id: string, raw: Record<string, unknown>): Product {
     deliveryMinDays: Number(raw.deliveryMinDays ?? 3),
     deliveryMaxDays: Number(raw.deliveryMaxDays ?? 6),
     material: raw.material ? toLocalized(raw.material) : undefined,
+    materialGroup: raw.materialGroup ? String(raw.materialGroup) : undefined,
+    room: raw.room ? toLocalized(raw.room) : undefined,
     dimensions: raw.dimensions ? toLocalized(raw.dimensions) : undefined,
     boxContents: raw.boxContents ? toLocalized(raw.boxContents) : undefined,
     story: raw.story ? toLocalized(raw.story) : undefined,
@@ -97,7 +100,7 @@ export async function listServerLiveProducts(): Promise<Product[]> {
       }),
       next: { revalidate: 300 },
     });
-    if (!res.ok) return [];
+    if (!res.ok) return mergeWithFirstEdition([]);
     const rows = (await res.json()) as Array<{
       document?: {
         name?: string;
@@ -114,11 +117,9 @@ export async function listServerLiveProducts(): Promise<Product[]> {
       }
       products.push(mapPlainProduct(id, plain));
     }
-    return products.sort(
-      (a, b) => (a.featuredRank ?? 999) - (b.featuredRank ?? 999),
-    );
+    return mergeWithFirstEdition(products);
   } catch {
-    return [];
+    return mergeWithFirstEdition([]);
   }
 }
 
@@ -158,7 +159,7 @@ export async function getServerLiveProductBySlug(
       }),
       next: { revalidate: 300 },
     });
-    if (!res.ok) return null;
+    if (!res.ok) return resolveFirstEditionBySlug(slug);
     const rows = (await res.json()) as Array<{
       document?: {
         name?: string;
@@ -166,15 +167,31 @@ export async function getServerLiveProductBySlug(
       };
     }>;
     const docObj = rows.find((r) => Boolean(r.document?.fields))?.document;
-    if (!docObj?.fields) return null;
+    if (!docObj?.fields) return resolveFirstEditionBySlug(slug);
     const id = docObj.name?.split('/').pop() ?? '';
     const plain: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(docObj.fields)) {
       plain[k] = fromFirestoreValue(v);
     }
-    return mapPlainProduct(id, plain);
+    const mapped = mapPlainProduct(id, plain);
+    const curated = resolveFirstEditionBySlug(slug);
+    if (!curated) return mapped;
+    return {
+      ...curated,
+      ...mapped,
+      room: mapped.room?.ar ? mapped.room : curated.room,
+      materialGroup: mapped.materialGroup || curated.materialGroup,
+      material:
+        mapped.material?.ar || mapped.material?.en
+          ? mapped.material
+          : curated.material,
+      dimensions:
+        mapped.dimensions?.ar || mapped.dimensions?.en
+          ? mapped.dimensions
+          : curated.dimensions,
+    };
   } catch {
-    return null;
+    return resolveFirstEditionBySlug(slug);
   }
 }
 

@@ -43,7 +43,9 @@ export default function CheckoutPage() {
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
   const [city, setCity] = useState('');
-  const [governorate, setGovernorate] = useState('Cairo');
+  const [governorate, setGovernorate] = useState(
+    locale === 'ar' ? 'القاهرة' : 'Cairo',
+  );
   const [deliveryNotes, setDeliveryNotes] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<
     'cod' | 'card' | 'instapay' | 'wallet'
@@ -244,7 +246,7 @@ export default function CheckoutPage() {
                     <div className="h-9 border border-[rgba(23,22,20,0.2)] inline-flex items-center gap-2 px-2">
                       <button
                         type="button"
-                        aria-label="Decrease"
+                        aria-label={t('decreaseQty')}
                         onClick={() =>
                           updateCartQty(
                             item.productId,
@@ -261,7 +263,7 @@ export default function CheckoutPage() {
                       </span>
                       <button
                         type="button"
-                        aria-label="Increase"
+                        aria-label={t('increaseQty')}
                         onClick={() =>
                           updateCartQty(
                             item.productId,
@@ -304,10 +306,9 @@ export default function CheckoutPage() {
             </label>
 
             <label className="block space-y-1.5 text-[13px]">
-              <span className="text-[#5A554C]">{t('email')}</span>
+              <span className="text-[#5A554C]">{t('emailOptional')}</span>
               <input
                 type="email"
-                required
                 maxLength={160}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -350,7 +351,21 @@ export default function CheckoutPage() {
             />
           </label>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <label className="block space-y-1.5 text-[13px]">
+              <span className="text-[#5A554C]">{t('governorate')}</span>
+              <input
+                type="text"
+                required
+                minLength={2}
+                maxLength={100}
+                value={governorate}
+                placeholder={t('governoratePlaceholder')}
+                onChange={(e) => setGovernorate(e.target.value)}
+                className="w-full h-12 px-3 bg-transparent border border-[rgba(23,22,20,0.22)] text-[15px] text-[#171614]"
+              />
+            </label>
+
             <label className="block space-y-1.5 text-[13px]">
               <span className="text-[#5A554C]">{t('city')}</span>
               <input
@@ -453,27 +468,36 @@ export default function CheckoutPage() {
               {t('paymentMethod')}
             </span>
 
-            <label
-              className={`flex items-center justify-between p-4 border cursor-pointer ${
-                effectivePaymentMethod === 'cod' && codAllowed
-                  ? 'border-[#171614]'
-                  : 'border-[rgba(23,22,20,0.2)]'
-              } ${!codAllowed ? 'opacity-50 cursor-not-allowed' : ''}`}
-            >
-              <span className="text-[14px] text-[#171614]">
-                {t('cod', {
-                  fee: formatMoney(settings.codFeeEgp, currency, locale, rates),
-                })}
-              </span>
-              <input
-                type="radio"
-                name="paymentMethod"
-                value="cod"
-                disabled={!codAllowed}
-                checked={effectivePaymentMethod === 'cod' && codAllowed}
-                onChange={() => setPaymentMethod('cod')}
-              />
-            </label>
+            <div className="space-y-2">
+              <label
+                className={`flex items-center justify-between p-4 border cursor-pointer ${
+                  effectivePaymentMethod === 'cod' && codAllowed
+                    ? 'border-[#171614]'
+                    : 'border-[rgba(23,22,20,0.2)]'
+                } ${!codAllowed ? 'opacity-50 cursor-not-allowed' : ''}`}
+              >
+                <span className="text-[14px] text-[#171614]">
+                  {t('cod', {
+                    fee: formatMoney(settings.codFeeEgp, currency, locale, rates),
+                  })}
+                </span>
+                <input
+                  type="radio"
+                  name="paymentMethod"
+                  value="cod"
+                  disabled={!codAllowed}
+                  checked={effectivePaymentMethod === 'cod' && codAllowed}
+                  onChange={() => setPaymentMethod('cod')}
+                />
+              </label>
+              {effectivePaymentMethod === 'cod' && codAllowed && (
+                <p className="text-[12px] text-[#785A32] px-1">
+                  {t('codConfirmLabel', {
+                    amount: formatMoney(totalEgp, currency, locale, rates),
+                  })}
+                </p>
+              )}
+            </div>
 
             {hasInstaPay && (
               <div className="space-y-2">

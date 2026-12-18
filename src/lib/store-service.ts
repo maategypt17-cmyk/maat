@@ -23,6 +23,7 @@ import {
 } from './delivery';
 import { DEFAULT_DAILY_CAP_USD } from './buying-agent';
 import { DEFAULT_STORE_SETTINGS } from './store-settings';
+import { mergeWithFirstEdition, resolveFirstEditionBySlug } from './first-edition';
 import type {
   AgentSpend,
   CartItem,
@@ -96,6 +97,8 @@ function mapProductDoc(id: string, data: Record<string, unknown>): Product {
     deliveryMinDays: Number(data.deliveryMinDays ?? 3),
     deliveryMaxDays: Number(data.deliveryMaxDays ?? 5),
     material: data.material as Product['material'],
+    materialGroup: data.materialGroup ? String(data.materialGroup) : undefined,
+    room: data.room as Product['room'],
     dimensions: data.dimensions as Product['dimensions'],
     boxContents: data.boxContents as Product['boxContents'],
     story: data.story as Product['story'],
@@ -124,11 +127,10 @@ export async function listLiveProducts(): Promise<Product[]> {
     const items = snap.docs.map((d) =>
       mapProductDoc(d.id, d.data() as Record<string, unknown>),
     );
-    return items.sort(
-      (a, b) => (a.featuredRank ?? 999) - (b.featuredRank ?? 999),
-    );
+    return mergeWithFirstEdition(items);
   } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, 'products');
+    console.warn('Firestore live product query fell back to First Edition:', error);
+    return mergeWithFirstEdition([]);
   }
 }
 
@@ -143,11 +145,28 @@ export async function getLiveProductBySlug(
       limit(1),
     );
     const snap = await getDocs(q);
-    if (snap.empty) return null;
+    if (snap.empty) return resolveFirstEditionBySlug(slug);
     const d = snap.docs[0];
-    return mapProductDoc(d.id, d.data() as Record<string, unknown>);
+    const mapped = mapProductDoc(d.id, d.data() as Record<string, unknown>);
+    const curated = resolveFirstEditionBySlug(slug);
+    if (!curated) return mapped;
+    return {
+      ...curated,
+      ...mapped,
+      room: mapped.room?.ar ? mapped.room : curated.room,
+      materialGroup: mapped.materialGroup || curated.materialGroup,
+      material:
+        mapped.material?.ar || mapped.material?.en
+          ? mapped.material
+          : curated.material,
+      dimensions:
+        mapped.dimensions?.ar || mapped.dimensions?.en
+          ? mapped.dimensions
+          : curated.dimensions,
+    };
   } catch (error) {
-    handleFirestoreError(error, OperationType.GET, `products/${slug}`);
+    console.warn('Firestore product lookup fell back to First Edition:', error);
+    return resolveFirstEditionBySlug(slug);
   }
 }
 
@@ -349,13 +368,16 @@ export async function getOrderTrackingByNumberAndPhone(
 }
 
 export interface SubmitDemandInput {
+  requesterName?: string;
   title: string;
   category: string;
   notes: string;
   destinationCountry: DestinationCountry;
   budgetEgp: number;
+  budgetRange?: string;
   contact: string;
   referenceUrl?: string;
+  referenceImage?: string;
   locale: Locale;
 }
 
@@ -376,8 +398,17 @@ export async function submitDemandRequest(
     status: 'open',
     createdAt: serverTimestamp(),
   };
+  if (input.requesterName?.trim()) {
+    payload.requesterName = input.requesterName.trim().slice(0, 120);
+  }
+  if (input.budgetRange?.trim()) {
+    payload.budgetRange = input.budgetRange.trim().slice(0, 80);
+  }
   if (input.referenceUrl?.trim()) {
     payload.referenceUrl = input.referenceUrl.trim();
+  }
+  if (input.referenceImage?.trim() && input.referenceImage.length <= 75000) {
+    payload.referenceImage = input.referenceImage.trim();
   }
   try {
     await setDoc(doc(db, 'demands', demandId), payload);
@@ -454,6 +485,12 @@ export async function adminSaveProduct(
     updatedAt: new Date().toISOString(),
   };
 
+  if (product.room && (product.room.ar || product.room.en)) {
+    payload.room = product.room;
+  }
+  if (product.materialGroup?.trim()) {
+    payload.materialGroup = product.materialGroup.trim();
+  }
   if (typeof product.weightGrams === 'number' && product.weightGrams > 0) {
     payload.weightGrams = Math.round(product.weightGrams);
   }
@@ -634,6 +671,7 @@ export async function adminListDemands(): Promise<DemandRequest[]> {
       const category = String(data.category ?? '');
       return {
         id: d.id,
+        requesterName: data.requesterName ? String(data.requesterName) : undefined,
         title,
         normalizedKey: data.normalizedKey
           ? String(data.normalizedKey)
@@ -643,8 +681,12 @@ export async function adminListDemands(): Promise<DemandRequest[]> {
         destinationCountry:
           (data.destinationCountry as DestinationCountry) ?? 'EG_CAIRO',
         budgetEgp: Number(data.budgetEgp ?? 0),
+        budgetRange: data.budgetRange ? String(data.budgetRange) : undefined,
         contact: String(data.contact ?? ''),
         referenceUrl: data.referenceUrl ? String(data.referenceUrl) : undefined,
+        referenceImage: data.referenceImage
+          ? String(data.referenceImage)
+          : undefined,
         locale: (data.locale as Locale) ?? 'ar',
         status: (data.status as DemandRequest['status']) ?? 'open',
         createdAt: serializeTimestamp(data.createdAt),

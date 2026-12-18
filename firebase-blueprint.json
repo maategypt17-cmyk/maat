@@ -88,6 +88,8 @@
         "deliveryMinDays": { "type": "number" },
         "deliveryMaxDays": { "type": "number" },
         "material": { "type": "object" },
+        "materialGroup": { "type": "string", "maxLength": 100 },
+        "room": { "type": "object" },
         "dimensions": { "type": "object" },
         "boxContents": { "type": "object" },
         "story": { "type": "object" },
@@ -144,14 +146,18 @@
       "description": "Customer bespoke sourcing or restock notification request.",
       "type": "object",
       "properties": {
+        "requesterName": { "type": "string", "maxLength": 120 },
         "title": { "type": "string", "maxLength": 200 },
         "category": { "type": "string", "maxLength": 100 },
         "notes": { "type": "string", "maxLength": 2000 },
         "destinationCountry": { "type": "string", "maxLength": 60 },
         "budgetEgp": { "type": "number" },
+        "budgetRange": { "type": "string", "maxLength": 80 },
         "contact": { "type": "string", "maxLength": 160 },
+        "referenceUrl": { "type": "string", "maxLength": 500 },
+        "referenceImage": { "type": "string", "maxLength": 80000 },
         "locale": { "type": "string", "enum": ["ar", "en"] },
-        "status": { "type": "string", "enum": ["open", "quoted", "sourced", "closed"] },
+        "status": { "type": "string", "enum": ["open", "reviewing", "sourced", "closed"] },
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["title", "category", "notes", "destinationCountry", "budgetEgp", "contact", "locale", "status", "createdAt"]

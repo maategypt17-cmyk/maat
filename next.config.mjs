@@ -1,7 +1,4 @@
 import path from 'node:path';
-import createNextIntlPlugin from 'next-intl/plugin';
-
-const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
 
 const cspHeader = [
   "default-src 'self'",
@@ -21,6 +18,11 @@ const nextConfig = {
   poweredByHeader: false,
   images: {
     unoptimized: true,
+  },
+  turbopack: {
+    resolveAlias: {
+      'next-intl/config': './src/i18n/request.ts',
+    },
   },
   async headers() {
     return [
@@ -57,8 +59,12 @@ const nextConfig = {
   },
   webpack: (config) => {
     config.resolve.alias['@'] = path.resolve(import.meta.dirname, 'src');
+    config.resolve.alias['next-intl/config'] = path.resolve(
+      import.meta.dirname,
+      'src/i18n/request.ts',
+    );
     return config;
   },
 };
 
-export default withNextIntl(nextConfig);
+export default nextConfig;

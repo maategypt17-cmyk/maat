@@ -36,6 +36,8 @@ export function CollectionClient({
   const [draftMode, setDraftMode] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
+  const [materialFilter, setMaterialFilter] = useState<string>('all');
+  const [roomFilter, setRoomFilter] = useState<string>('all');
   const [sizeFilter, setSizeFilter] = useState<string>('all');
   const [colorFilter, setColorFilter] = useState<string>('all');
   const [priceFilter, setPriceFilter] = useState<PriceRangeKey>('all');
@@ -101,6 +103,37 @@ export function CollectionClient({
     () => Array.from(new Set(products.map((p) => p.category).filter(Boolean))),
     [products],
   );
+  const materials = useMemo(() => {
+    const materialLabelsAr: Record<string, string> = {
+      Limestone: 'الحجر الجيري',
+      Alabaster: 'الألباستر',
+      Brass: 'النحاس الأصفر',
+      Linen: 'الكتان',
+      Stoneware: 'الخزف الحجري',
+      Travertine: 'الترافرتين',
+    };
+    const seen = new Map<string, string>();
+    for (const p of products) {
+      const value = p.materialGroup || p.material?.[locale] || '';
+      if (!value || seen.has(value)) continue;
+      const label =
+        locale === 'ar'
+          ? (materialLabelsAr[value] ?? p.material?.ar ?? value)
+          : value;
+      seen.set(value, label);
+    }
+    return Array.from(seen.entries()).map(([value, label]) => ({
+      value,
+      label,
+    }));
+  }, [products, locale]);
+  const rooms = useMemo(
+    () =>
+      Array.from(
+        new Set(products.map((p) => p.room?.[locale] ?? '').filter(Boolean)),
+      ),
+    [products, locale],
+  );
   const sizes = useMemo(
     () =>
       Array.from(
@@ -132,14 +165,24 @@ export function CollectionClient({
           p.description.ar,
           p.description.en,
           p.category,
+          p.materialGroup ?? '',
           p.material?.ar ?? '',
           p.material?.en ?? '',
+          p.room?.ar ?? '',
+          p.room?.en ?? '',
         ]
           .join(' ')
           .toLowerCase();
         if (!haystack.includes(q)) return false;
       }
       if (categoryFilter !== 'all' && p.category !== categoryFilter) return false;
+      if (materialFilter !== 'all') {
+        const matValue = p.materialGroup || p.material?.[locale] || '';
+        if (matValue !== materialFilter) return false;
+      }
+      if (roomFilter !== 'all' && (p.room?.[locale] ?? '') !== roomFilter) {
+        return false;
+      }
       if (
         sizeFilter !== 'all' &&
         !p.variants.some((v) => v.size === sizeFilter)
@@ -183,16 +226,21 @@ export function CollectionClient({
     products,
     searchQuery,
     categoryFilter,
+    materialFilter,
+    roomFilter,
     sizeFilter,
     colorFilter,
     priceFilter,
     inStockOnly,
     sortBy,
+    locale,
   ]);
 
   const hasActiveFilters =
     Boolean(searchQuery.trim()) ||
     categoryFilter !== 'all' ||
+    materialFilter !== 'all' ||
+    roomFilter !== 'all' ||
     sizeFilter !== 'all' ||
     colorFilter !== 'all' ||
     priceFilter !== 'all' ||
@@ -208,21 +256,23 @@ export function CollectionClient({
         </div>
       )}
 
-      <div className="border-b border-[rgba(23,22,20,0.14)] pb-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div className="space-y-2">
-          <h1 className="font-display text-[32px] font-normal text-[#171614]">
-            {t('title')}
-          </h1>
-          <p className="text-[14px] text-[#5A554C] max-w-[54ch]">
-            {t('subtitle')}
-          </p>
+      {!(!loading && !fetchError && products.length === 0) && (
+        <div className="border-b border-[rgba(23,22,20,0.14)] pb-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div className="space-y-2">
+            <h1 className="font-display text-[32px] font-normal text-[#171614]">
+              {t('title')}
+            </h1>
+            <p className="text-[14px] text-[#5A554C] max-w-[54ch]">
+              {t('subtitle')}
+            </p>
+          </div>
+          {!loading && !fetchError && products.length > 0 && (
+            <p className="text-[13px] text-[#5A554C] tabular-nums">
+              {t('itemsCount', { count: formatNumber(filtered.length, locale) })}
+            </p>
+          )}
         </div>
-        {!loading && !fetchError && products.length > 0 && (
-          <p className="text-[13px] text-[#5A554C] tabular-nums">
-            {t('itemsCount', { count: formatNumber(filtered.length, locale) })}
-          </p>
-        )}
-      </div>
+      )}
 
       {!loading && !fetchError && products.length > 0 && (
         <>
@@ -314,7 +364,39 @@ export function CollectionClient({
               </label>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-5 items-end">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-5 items-end">
+              <label className="block space-y-1.5 text-[13px]">
+                <span className="text-[#5A554C]">{t('filterMaterial')}</span>
+                <select
+                  value={materialFilter}
+                  onChange={(e) => setMaterialFilter(e.target.value)}
+                  className="w-full h-11 px-1 bg-transparent border-0 border-b border-[rgba(23,22,20,0.22)] focus:border-[#785A32] focus:outline-none text-[#171614]"
+                >
+                  <option value="all">{t('all')}</option>
+                  {materials.map((m) => (
+                    <option key={m.value} value={m.value}>
+                      {m.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block space-y-1.5 text-[13px]">
+                <span className="text-[#5A554C]">{t('filterRoom')}</span>
+                <select
+                  value={roomFilter}
+                  onChange={(e) => setRoomFilter(e.target.value)}
+                  className="w-full h-11 px-1 bg-transparent border-0 border-b border-[rgba(23,22,20,0.22)] focus:border-[#785A32] focus:outline-none text-[#171614]"
+                >
+                  <option value="all">{t('all')}</option>
+                  {rooms.map((r) => (
+                    <option key={r} value={r}>
+                      {r}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
               <label className="block space-y-1.5 text-[13px]">
                 <span className="text-[#5A554C]">{t('filterCategory')}</span>
                 <select
@@ -356,22 +438,6 @@ export function CollectionClient({
                   {sizes.map((s) => (
                     <option key={s} value={s}>
                       {s}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label className="block space-y-1.5 text-[13px]">
-                <span className="text-[#5A554C]">{t('filterColor')}</span>
-                <select
-                  value={colorFilter}
-                  onChange={(e) => setColorFilter(e.target.value)}
-                  className="w-full h-11 px-1 bg-transparent border-0 border-b border-[rgba(23,22,20,0.22)] focus:border-[#785A32] focus:outline-none text-[#171614]"
-                >
-                  <option value="all">{t('all')}</option>
-                  {colors.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
                     </option>
                   ))}
                 </select>
@@ -445,6 +511,36 @@ export function CollectionClient({
                 </label>
 
                 <div className="grid grid-cols-2 gap-3 text-[13px]">
+                  <label className="block space-y-1">
+                    <span className="text-[#5A554C]">{t('filterMaterial')}</span>
+                    <select
+                      value={materialFilter}
+                      onChange={(e) => setMaterialFilter(e.target.value)}
+                      className="w-full h-11 px-2 bg-transparent border border-[rgba(23,22,20,0.22)]"
+                    >
+                      <option value="all">{t('all')}</option>
+                      {materials.map((m) => (
+                        <option key={m.value} value={m.value}>
+                          {m.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="block space-y-1">
+                    <span className="text-[#5A554C]">{t('filterRoom')}</span>
+                    <select
+                      value={roomFilter}
+                      onChange={(e) => setRoomFilter(e.target.value)}
+                      className="w-full h-11 px-2 bg-transparent border border-[rgba(23,22,20,0.22)]"
+                    >
+                      <option value="all">{t('all')}</option>
+                      {rooms.map((r) => (
+                        <option key={r} value={r}>
+                          {r}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                   <label className="block space-y-1">
                     <span className="text-[#5A554C]">{t('filterCategory')}</span>
                     <select
@@ -523,6 +619,8 @@ export function CollectionClient({
                     onClick={() => {
                       setSearchQuery('');
                       setCategoryFilter('all');
+                      setMaterialFilter('all');
+                      setRoomFilter('all');
                       setSizeFilter('all');
                       setColorFilter('all');
                       setPriceFilter('all');
@@ -566,25 +664,32 @@ export function CollectionClient({
           </button>
         </div>
       ) : products.length === 0 ? (
-        <div className="py-12 space-y-5 max-w-md">
-          <p className="text-[16px] text-[#171614]">{t('catalogEmpty')}</p>
+        <div className="min-h-[58vh] flex flex-col items-center justify-center text-center py-8 space-y-5 max-w-md mx-auto">
+          <h1 className="font-display text-[30px] font-normal text-[#171614]">
+            {t('title')}
+          </h1>
+          <p className="text-[15px] leading-[1.7] text-[#5A554C]">
+            {t('catalogEmpty')}
+          </p>
           <Link
             href="/demand"
-            className="inline-flex h-11 px-6 bg-[#171614] text-[#F6F2EA] text-[13px] items-center"
+            className="inline-flex h-12 px-7 bg-[#171614] text-[#F6F2EA] text-[14px] items-center justify-center"
           >
             {tHome('emptyDemandCta')}
           </Link>
         </div>
       ) : filtered.length === 0 ? (
-        <div className="py-16 space-y-5 max-w-md">
+        <div className="min-h-[45vh] flex flex-col items-center justify-center text-center py-10 space-y-5 max-w-md mx-auto">
           <p className="text-[16px] text-[#171614]">{t('empty')}</p>
-          <div className="flex flex-wrap gap-4">
+          <div className="flex flex-wrap justify-center gap-4">
             {hasActiveFilters && (
               <button
                 type="button"
                 onClick={() => {
                   setSearchQuery('');
                   setCategoryFilter('all');
+                  setMaterialFilter('all');
+                  setRoomFilter('all');
                   setSizeFilter('all');
                   setColorFilter('all');
                   setPriceFilter('all');
@@ -618,12 +723,21 @@ export function CollectionClient({
                   className="w-full h-full object-cover maat-transition group-hover:opacity-95"
                 />
               </div>
-              <div className="space-y-1 pt-1">
-                <p className="text-[12px] text-[#5A554C]">{item.category}</p>
+              <div className="space-y-1.5 pt-1">
+                <p className="text-[12px] text-[#5A554C]">
+                  {[item.room?.[locale], item.dimensions?.[locale]]
+                    .filter(Boolean)
+                    .join(' · ') || item.category}
+                </p>
                 <h2 className="text-[18px] font-normal text-[#171614]">
                   {item.title[locale]}
                 </h2>
-                <p className="text-[16px] font-semibold text-[#171614] tabular-nums">
+                {item.material?.[locale] && (
+                  <p className="text-[13px] text-[#5A554C] truncate">
+                    {item.material[locale]}
+                  </p>
+                )}
+                <p className="text-[16px] font-semibold text-[#171614] tabular-nums pt-0.5">
                   {formatMoney(item.priceEgp, currency, locale, rates)}
                 </p>
                 <p className="text-[13px] text-[#785A32]">

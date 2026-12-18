@@ -18,5 +18,11 @@ export default function AdminLayout({
 }: {
   children: React.ReactNode;
 }) {
-  return children;
+  return (
+    <html lang="en" dir="ltr">
+      <body className="min-h-screen bg-[#F6F2EA] text-[#171614] selection:bg-[#785A32]/15">
+        {children}
+      </body>
+    </html>
+  );
 }

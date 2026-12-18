@@ -35,7 +35,7 @@ service cloud.firestore {
       && data.keys().hasOnly([
         'slug', 'title', 'description', 'category', 'priceEgp', 'images', 'variants',
         'deliveryMinDays', 'deliveryMaxDays', 'offerId', 'status',
-        'material', 'dimensions', 'boxContents', 'story', 'care', 'origin',
+        'material', 'materialGroup', 'room', 'dimensions', 'boxContents', 'story', 'care', 'origin',
         'weightGrams', 'seo', 'reviews', 'featuredRank',
         'createdAt', 'updatedAt'
       ])
@@ -152,14 +152,19 @@ service cloud.firestore {
         'title', 'category', 'notes', 'destinationCountry', 'budgetEgp', 'contact', 'locale', 'status', 'createdAt'
       ])
       && data.keys().hasOnly([
-        'title', 'normalizedKey', 'category', 'notes', 'destinationCountry', 'budgetEgp', 'contact', 'referenceUrl', 'locale', 'status', 'createdAt'
+        'requesterName', 'title', 'normalizedKey', 'category', 'notes', 'destinationCountry',
+        'budgetEgp', 'budgetRange', 'contact', 'referenceUrl', 'referenceImage', 'locale', 'status', 'createdAt'
       ])
+      && (!data.keys().hasAny(['requesterName']) || (data.requesterName is string && data.requesterName.size() <= 120))
       && data.title is string && data.title.size() >= 2 && data.title.size() <= 200
       && data.category is string && data.category.size() >= 1 && data.category.size() <= 100
       && data.notes is string && data.notes.size() >= 4 && data.notes.size() <= 2000
       && data.destinationCountry is string && data.destinationCountry.size() >= 2 && data.destinationCountry.size() <= 60
       && data.budgetEgp is number && data.budgetEgp >= 0 && data.budgetEgp <= 1000000
+      && (!data.keys().hasAny(['budgetRange']) || (data.budgetRange is string && data.budgetRange.size() <= 80))
       && data.contact is string && data.contact.size() >= 4 && data.contact.size() <= 160
+      && (!data.keys().hasAny(['referenceUrl']) || (data.referenceUrl is string && data.referenceUrl.size() <= 500))
+      && (!data.keys().hasAny(['referenceImage']) || (data.referenceImage is string && data.referenceImage.size() <= 80000))
       && data.locale in ['ar', 'en']
       && data.status == 'open'
       && data.createdAt == request.time;

@@ -395,11 +395,26 @@ export function ProductDetailClient({
 
         {/* DETAILS COLUMN */}
         <div className="lg:col-span-5 lg:sticky lg:top-8 px-4 sm:px-0 py-8 lg:py-0 space-y-6">
-          <div className="space-y-2 border-b border-[rgba(23,22,20,0.14)] pb-6">
+          <div className="space-y-2.5 border-b border-[rgba(23,22,20,0.14)] pb-6">
+            {product.room?.[locale] && (
+              <p className="text-[12px] tracking-[0.14em] text-[#785A32]">
+                {product.room[locale]}
+              </p>
+            )}
             <h1 className="font-display text-[28px] sm:text-[34px] font-normal text-[#171614] leading-snug">
               {product.title[locale]}
             </h1>
-            <p className="text-[20px] font-semibold text-[#171614] tabular-nums">
+            {product.material?.[locale] && (
+              <p className="text-[14px] text-[#5A554C]">
+                {product.material[locale]}
+              </p>
+            )}
+            {product.dimensions?.[locale] && (
+              <p className="text-[13px] text-[#5A554C] tabular-nums">
+                {t('dimensions')}: {product.dimensions[locale]}
+              </p>
+            )}
+            <p className="text-[20px] font-semibold text-[#171614] tabular-nums pt-1">
               {formatMoney(product.priceEgp, currency, locale, rates)}
             </p>
             <p className="text-[14px] text-[#785A32]">
@@ -546,7 +561,7 @@ export function ProductDetailClient({
                 <div className="h-11 border border-[rgba(23,22,20,0.22)] flex items-center justify-between px-3">
                   <button
                     type="button"
-                    aria-label="Decrease quantity"
+                    aria-label={t('decreaseQty')}
                     onClick={() => setQty((q) => Math.max(1, q - 1))}
                     className="w-10 h-10 text-lg cursor-pointer"
                   >
@@ -557,7 +572,7 @@ export function ProductDetailClient({
                   </span>
                   <button
                     type="button"
-                    aria-label="Increase quantity"
+                    aria-label={t('increaseQty')}
                     onClick={() =>
                       setQty((q) =>
                         Math.min(

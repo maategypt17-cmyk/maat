@@ -93,6 +93,18 @@ export default function BagPage() {
       : 0;
   const totalEgp = subtotalEgp + shippingEgp;
 
+  const bagMaxMinDays =
+    cart.length > 0 ? Math.max(...cart.map((i) => i.deliveryMinDays), 1) : 2;
+  const bagMaxMaxDays =
+    cart.length > 0 ? Math.max(...cart.map((i) => i.deliveryMaxDays), 1) : 4;
+  const bagEstimatedArrival = calculatePromisedDeliveryDate(
+    bagMaxMinDays,
+    bagMaxMaxDays,
+    destination,
+    new Date(),
+    shippingMethod,
+  );
+
   if (cart.length === 0) {
     return (
       <div className="mx-auto max-w-[760px] px-4 sm:px-8 py-20 space-y-6">
@@ -200,7 +212,7 @@ export default function BagPage() {
                     <div className="h-11 border border-[rgba(23,22,20,0.2)] inline-flex items-center gap-4 px-3">
                       <button
                         type="button"
-                        aria-label="Decrease"
+                        aria-label={t('decreaseQty')}
                         onClick={() =>
                           updateCartQty(
                             item.productId,
@@ -217,7 +229,7 @@ export default function BagPage() {
                       </span>
                       <button
                         type="button"
-                        aria-label="Increase"
+                        aria-label={t('increaseQty')}
                         onClick={() =>
                           updateCartQty(
                             item.productId,
@@ -278,6 +290,11 @@ export default function BagPage() {
                 {formatMoney(shippingEgp, currency, locale, rates)}
               </span>
             </div>
+            <p className="text-[13px] text-[#785A32]">
+              {t('estimatedArrival', {
+                date: formatArrivalDate(bagEstimatedArrival, locale),
+              })}
+            </p>
             <div className="flex justify-between border-t border-[rgba(23,22,20,0.14)] pt-3 text-[16px]">
               <span>{t('total')}</span>
               <span className="font-semibold tabular-nums">

@@ -6,7 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: 'MAAT',
     description:
       'Calm, exact luxury storefront for curated objects in Egypt — demand-first, bilingual Arabic and English.',
-    start_url: '/ar',
+    start_url: '/',
     scope: '/',
     display: 'standalone',
     orientation: 'portrait',

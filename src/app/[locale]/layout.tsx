@@ -7,7 +7,7 @@ import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { StoreProvider } from '@/components/StoreProvider';
 import { SiteHeader } from '@/components/SiteHeader';
 import { SiteFooter } from '@/components/SiteFooter';
-import { buildLocaleMetadata, getSiteUrl } from '@/lib/seo';
+import { buildLocaleMetadata, getLocalizedPath, getSiteUrl } from '@/lib/seo';
 import { getServerStoreSettings } from '@/lib/server-catalog';
 import type { Locale } from '@/types/maat';
 
@@ -69,14 +69,17 @@ export default async function LocaleLayout({
     },
   };
 
+  const websiteUrl = `${siteUrl}${getLocalizedPath(locale as Locale, '/')}`;
+  const searchBase = `${siteUrl}${getLocalizedPath(locale as Locale, '/collection')}`;
+
   const websiteJsonLd = {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
     name: 'MAAT | ماعت',
-    url: `${siteUrl}/${locale}`,
+    url: websiteUrl,
     potentialAction: {
       '@type': 'SearchAction',
-      target: `${siteUrl}/${locale}/collection?q={search_term_string}`,
+      target: `${searchBase}?q={search_term_string}`,
       'query-input': 'required name=search_term_string',
     },
   };

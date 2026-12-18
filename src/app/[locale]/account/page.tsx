@@ -30,6 +30,7 @@ export default function AccountPage() {
   const t = useTranslations('account');
   const tAuth = useTranslations('auth');
   const tDest = useTranslations('destinations');
+  const tTrack = useTranslations('tracking');
   const { locale, currency, rates } = useStore();
 
   const [user, setUser] = useState<User | null>(null);
@@ -70,7 +71,7 @@ export default function AccountPage() {
     if (typeof window !== 'undefined' && isSignInWithEmailLink(auth, window.location.href)) {
       let email = window.localStorage.getItem('emailForSignIn');
       if (!email) {
-        email = window.prompt('Please provide your email for confirmation') || '';
+        email = window.prompt(t('emailConfirmPrompt')) || '';
       }
       if (email) {
         signInWithEmailLink(auth, email, window.location.href)
@@ -83,7 +84,7 @@ export default function AccountPage() {
           });
       }
     }
-  }, [tAuth]);
+  }, [t, tAuth]);
 
   // Auth state observer
   useEffect(() => {
@@ -223,7 +224,7 @@ export default function AccountPage() {
   if (!mounted || loadingAuth) {
     return (
       <div className="mx-auto max-w-[720px] px-4 py-20 text-center text-[14px] text-[#5A554C]">
-        Loading...
+        {t('loading')}
       </div>
     );
   }
@@ -253,7 +254,7 @@ export default function AccountPage() {
 
             <div className="flex items-center gap-4 text-[13px] text-[#5A554C] py-2">
               <div className="flex-1 h-px bg-[rgba(23,22,20,0.15)]" />
-              <span>or</span>
+              <span>{t('or')}</span>
               <div className="flex-1 h-px bg-[rgba(23,22,20,0.15)]" />
             </div>
 
@@ -319,7 +320,7 @@ export default function AccountPage() {
 
       {/* Editable Phone Number Profile */}
       <section className="border border-[rgba(23,22,20,0.14)] p-6 space-y-4">
-        <h2 className="text-[16px] font-normal text-[#171614]">Profile & Contact</h2>
+        <h2 className="text-[16px] font-normal text-[#171614]">{t('profileTitle')}</h2>
         <form onSubmit={handleSavePhone} className="space-y-4 max-w-md">
           <label className="block space-y-1.5 text-[13px]">
             <span className="text-[#5A554C]">{t('phone')}</span>
@@ -509,7 +510,7 @@ export default function AccountPage() {
       <section className="border border-[rgba(23,22,20,0.14)] p-6 space-y-6">
         <h2 className="text-[16px] font-normal text-[#171614]">{t('ordersTitle')}</h2>
         {dataLoading ? (
-          <p className="text-[14px] text-[#5A554C]">Loading orders...</p>
+          <p className="text-[14px] text-[#5A554C]">{t('loadingOrders')}</p>
         ) : orders.length === 0 ? (
           <p className="text-[14px] text-[#5A554C]">{t('noOrders')}</p>
         ) : (
@@ -517,13 +518,17 @@ export default function AccountPage() {
             {orders.map((ord) => (
               <div key={ord.id} className="py-4 space-y-2 text-[13px]">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-                  <div>
-                    <span className="font-semibold text-[#171614]">{ord.orderNumber}</span>
-                    <span className="text-[#5A554C] ml-2">({new Date(ord.createdAt).toLocaleDateString()})</span>
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold text-[#171614] tabular-nums">{ord.orderNumber}</span>
+                    <span className="text-[#5A554C]">
+                      ({new Date(ord.createdAt).toLocaleDateString(
+                        locale === 'ar' ? 'ar-EG' : 'en-GB',
+                      )})
+                    </span>
                   </div>
                   <div className="flex items-center gap-3">
-                    <span className="px-2 py-0.5 border border-[rgba(23,22,20,0.2)] text-[12px] uppercase">
-                      {ord.status}
+                    <span className="px-2 py-0.5 border border-[rgba(23,22,20,0.2)] text-[12px]">
+                      {tTrack(`status.${ord.status}` as never)}
                     </span>
                     <span className="font-semibold tabular-nums">
                       {formatMoney(ord.total, currency, locale, rates)}

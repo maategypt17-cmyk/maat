@@ -43,6 +43,7 @@ import {
   getCairoDayKey,
 } from '@/lib/buying-agent';
 import { STARTER_CATALOGUE_DRAFTS } from '@/lib/starter-catalogue';
+import { FIRST_EDITION_PRODUCTS } from '@/lib/first-edition';
 import { DEFAULT_STORE_SETTINGS } from '@/lib/store-settings';
 import type {
   AgentCandidate,
@@ -112,6 +113,7 @@ export default function AdminPage() {
   const [loadingData, setLoadingData] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [publishingStarter, setPublishingStarter] = useState(false);
+  const [publishingFirstEdition, setPublishingFirstEdition] = useState(false);
   const [previewDrafts, setPreviewDrafts] = useState(false);
 
   // Product editor state
@@ -484,6 +486,38 @@ export default function AdminPage() {
     }
   };
 
+  const handlePublishFirstEdition = async () => {
+    if (publishingFirstEdition) return;
+    setPublishingFirstEdition(true);
+    setFeedback('');
+    try {
+      const existingBySlug = new Map(products.map((p) => [p.slug, p]));
+      let created = 0;
+      let updated = 0;
+      for (const item of FIRST_EDITION_PRODUCTS) {
+        const existing = existingBySlug.get(item.slug);
+        await adminSaveProduct({
+          ...item,
+          id: existing?.id ?? item.id,
+          createdAt: existing?.createdAt ?? item.createdAt,
+        });
+        if (existing) {
+          updated += 1;
+        } else {
+          created += 1;
+        }
+      }
+      setFeedback(
+        `Published ${FIRST_EDITION_PRODUCTS.length} First Edition live objects to Firestore (${created} created, ${updated} updated).`,
+      );
+      await refreshData();
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : String(err));
+    } finally {
+      setPublishingFirstEdition(false);
+    }
+  };
+
   const toggleDraftPreview = () => {
     const next = !previewDrafts;
     setPreviewDrafts(next);
@@ -812,7 +846,7 @@ export default function AdminPage() {
     <div className="min-h-screen">
       <header className="border-b border-[rgba(23,22,20,0.14)] px-6 py-4 flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-6">
-          <a href="/ar" className="text-sm tracking-[0.2em]">
+          <a href="/" className="text-sm tracking-[0.2em]">
             MAAT · CONSOLE
           </a>
           <nav className="flex flex-wrap items-center gap-2 text-[13px]">
@@ -1262,7 +1296,7 @@ export default function AdminPage() {
                   {previewDrafts && (
                     <>
                       <a
-                        href="/ar/collection?preview=drafts"
+                        href="/collection?preview=drafts"
                         target="_blank"
                         rel="noreferrer"
                         className="h-9 px-3 border border-[#171614] inline-flex items-center text-[#171614]"
@@ -1279,6 +1313,16 @@ export default function AdminPage() {
                       </a>
                     </>
                   )}
+                  <button
+                    type="button"
+                    disabled={publishingFirstEdition}
+                    onClick={() => void handlePublishFirstEdition()}
+                    className="h-9 px-3 bg-[#785A32] text-[#F6F2EA] cursor-pointer disabled:opacity-50"
+                  >
+                    {publishingFirstEdition
+                      ? 'Publishing First Edition...'
+                      : 'Publish First Edition (6 live)'}
+                  </button>
                   <button
                     type="button"
                     disabled={publishingStarter}
@@ -1527,16 +1571,41 @@ export default function AdminPage() {
                       key={d.id}
                       className="py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-[13px]"
                     >
-                      <div className="space-y-1">
+                      <div className="space-y-1.5">
                         <p className="text-[15px] text-[#171614]">
                           {d.title} ({d.category})
+                          {d.requesterName ? ` · ${d.requesterName}` : ''}
                         </p>
                         <p className="text-[#5A554C]">{d.notes}</p>
                         <p className="text-[#5A554C] tabular-nums">
                           {d.destinationCountry} · Budget:{' '}
-                          {formatMoney(d.budgetEgp, 'EGP', 'en')} · Contact:{' '}
-                          {d.contact} · {formatFullDate(d.createdAt, 'en')}
+                          {d.budgetRange ||
+                            formatMoney(d.budgetEgp, 'EGP', 'en')}{' '}
+                          · Contact: {d.contact} ·{' '}
+                          {formatFullDate(d.createdAt, 'en')}
                         </p>
+                        {d.referenceUrl && (
+                          <p className="text-[12px]">
+                            <a
+                              href={d.referenceUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-[#785A32] underline"
+                            >
+                              Reference link
+                            </a>
+                          </p>
+                        )}
+                        {d.referenceImage && (
+                          <div className="pt-1">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={d.referenceImage}
+                              alt={d.title}
+                              className="w-20 h-20 object-cover border border-[rgba(23,22,20,0.2)]"
+                            />
+                          </div>
+                        )}
                       </div>
                       <select
                         value={d.status}
