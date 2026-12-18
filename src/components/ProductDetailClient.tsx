@@ -5,8 +5,10 @@ import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/routing';
 import { useStore } from '@/components/StoreProvider';
 import { ResilientImage } from '@/components/ResilientImage';
+import { Money } from '@/components/Money';
 import { WhatsAppButton } from '@/components/WhatsAppButton';
 import {
+  RateLimitExceededError,
   adminListAllProducts,
   getLiveProductBySlug,
   listLiveProducts,
@@ -38,6 +40,7 @@ export function ProductDetailClient({
   const {
     locale,
     currency,
+    currencyReady,
     rates,
     destination,
     setDestination,
@@ -64,6 +67,7 @@ export function ProductDetailClient({
   const [restockEmail, setRestockEmail] = useState('');
   const [restockBusy, setRestockBusy] = useState(false);
   const [restockSaved, setRestockSaved] = useState(false);
+  const [restockError, setRestockError] = useState('');
 
   const isAdmin =
     Boolean(user) &&
@@ -271,6 +275,7 @@ export function ProductDetailClient({
   const handleRestockSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!restockEmail.trim() || restockBusy) return;
+    setRestockError('');
     setRestockBusy(true);
     try {
       await submitDemandRequest({
@@ -285,7 +290,11 @@ export function ProductDetailClient({
       setRestockSaved(true);
       setRestockEmail('');
     } catch (err) {
-      console.error('Failed to record restock alert:', err);
+      if (err instanceof RateLimitExceededError) {
+        setRestockError(`${err.retryAfterSeconds}s`);
+      } else {
+        console.error('Failed to record restock alert:', err);
+      }
     } finally {
       setRestockBusy(false);
     }
@@ -415,9 +424,12 @@ export function ProductDetailClient({
               </p>
             )}
             <p className="text-[20px] font-semibold text-[#171614] tabular-nums pt-1">
-              {formatMoney(product.priceEgp, currency, locale, rates)}
+              <Money amountEgp={product.priceEgp} />
             </p>
-            <p className="text-[14px] text-[#785A32]">
+            <p
+              className="text-[14px] text-[#785A32]"
+              suppressHydrationWarning
+            >
               {tHome('arrivesBy', {
                 date: formatArrivalDate(arrivalDate, locale),
               })}
@@ -639,6 +651,11 @@ export function ProductDetailClient({
                       {t('restockSubmit')}
                     </button>
                   </div>
+                  {restockError && (
+                    <p role="alert" className="text-[12px] text-[#8B2E2E] tabular-nums">
+                      {restockError}
+                    </p>
+                  )}
                 </form>
               )}
             </div>
@@ -741,9 +758,11 @@ export function ProductDetailClient({
                 <span className="text-[#5A554C] text-[16px]">+</span>
               </summary>
               <div className="pt-3 space-y-2 text-[14px] leading-[1.7] text-[#5A554C]">
-                <p>
+                <p suppressHydrationWarning>
                   {t('shippingEstimate', {
-                    amount: formatMoney(shippingEgp, currency, locale, rates),
+                    amount: currencyReady
+                      ? formatMoney(shippingEgp, currency, locale, rates)
+                      : '—',
                     date: formatArrivalDate(arrivalDate, locale),
                     days: `${formatNumber(windowDays.minDays, locale)}–${formatNumber(
                       windowDays.maxDays,
@@ -789,7 +808,7 @@ export function ProductDetailClient({
                     {item.title[locale]}
                   </h3>
                   <p className="text-[14px] font-semibold text-[#171614] tabular-nums">
-                    {formatMoney(item.priceEgp, currency, locale, rates)}
+                    <Money amountEgp={item.priceEgp} />
                   </p>
                 </div>
               </Link>
@@ -806,7 +825,7 @@ export function ProductDetailClient({
               {product.title[locale]}
             </p>
             <p className="text-[14px] font-semibold text-[#171614] tabular-nums">
-              {formatMoney(product.priceEgp, currency, locale, rates)}
+              <Money amountEgp={product.priceEgp} />
             </p>
           </div>
           <button

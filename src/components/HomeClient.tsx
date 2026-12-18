@@ -5,13 +5,14 @@ import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/routing';
 import { useStore } from '@/components/StoreProvider';
 import { ResilientImage } from '@/components/ResilientImage';
+import { Money } from '@/components/Money';
 import {
+  RateLimitExceededError,
   adminListAllProducts,
   listLiveProducts,
   submitNewsletterSubscription,
 } from '@/lib/store-service';
 import { ADMIN_ALLOWLIST_EMAIL } from '@/lib/firebase';
-import { formatMoney } from '@/lib/currency';
 import {
   calculatePromisedDeliveryDate,
   formatArrivalDate,
@@ -24,7 +25,7 @@ export function HomeClient({
   initialProducts: Product[];
 }) {
   const t = useTranslations('home');
-  const { locale, currency, rates, destination, user, authReady } = useStore();
+  const { locale, destination, user, authReady } = useStore();
   const [products, setProducts] = useState<Product[]>(initialProducts);
   const [loadError, setLoadError] = useState(false);
   const [draftMode, setDraftMode] = useState(false);
@@ -93,8 +94,14 @@ export function HomeClient({
       setNewsletterSaved(true);
       setNewsletterEmail('');
     } catch (err) {
-      console.error('Newsletter signup failed:', err);
-      setNewsletterError(t('newsletterError'));
+      if (err instanceof RateLimitExceededError) {
+        setNewsletterError(
+          t('newsletterRateLimit', { seconds: err.retryAfterSeconds }),
+        );
+      } else {
+        console.error('Newsletter signup failed:', err);
+        setNewsletterError(t('newsletterError'));
+      }
     } finally {
       setNewsletterBusy(false);
     }
@@ -259,9 +266,12 @@ export function HomeClient({
                     {item.title[locale]}
                   </h3>
                   <p className="text-[15px] font-semibold text-[#171614] tabular-nums">
-                    {formatMoney(item.priceEgp, currency, locale, rates)}
+                    <Money amountEgp={item.priceEgp} />
                   </p>
-                  <p className="text-[13px] text-[#785A32]">
+                  <p
+                    className="text-[13px] text-[#785A32]"
+                    suppressHydrationWarning
+                  >
                     {t('arrivesBy', {
                       date: formatArrivalDate(
                         calculatePromisedDeliveryDate(

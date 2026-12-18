@@ -6,23 +6,14 @@ export const FIRST_EDITION_PRODUCTS: Product[] = [
     slug: 'siwa-limestone-vessel',
     featuredRank: 1,
     category: 'Vessels',
-    room: {
-      ar: 'غرفة المعيشة',
-      en: 'Living Room',
-    },
+    room: { ar: 'غرفة المعيشة', en: 'Living Room' },
     materialGroup: 'Limestone',
     material: {
       ar: 'حجر جيري سيوي طبيعي منحوت يدوياً',
       en: 'Hand-carved raw Egyptian Siwa limestone',
     },
-    dimensions: {
-      ar: 'ارتفاع 25 × قطر 16 سم',
-      en: 'H 25 × D 16 cm',
-    },
-    title: {
-      ar: 'إناء حجر سيوة المعماري',
-      en: 'Siwa Limestone Vessel',
-    },
+    dimensions: { ar: 'ارتفاع 25 × قطر 16 سم', en: 'H 25 × D 16 cm' },
+    title: { ar: 'إناء حجر سيوة المعماري', en: 'Siwa Limestone Vessel' },
     description: {
       ar: 'إناء معماري منحوت من كتلة حجر جيري سيوي صلد غير مدهون، بسطح مسامي دافئ وأضلاع متدرجة تلتقط الضوء الطبيعي طوال اليوم.',
       en: 'An architectural vessel hand-carved from a solid block of unsealed Siwa limestone, carrying an honest porous mineral grain and faceted silhouette.',
@@ -81,32 +72,22 @@ export const FIRST_EDITION_PRODUCTS: Product[] = [
     deliveryMinDays: 2,
     deliveryMaxDays: 4,
     offerId: 'first-edition',
+    seedSource: 'first-edition',
     status: 'live',
-    createdAt: '2026-12-01T09:00:00.000Z',
-    updatedAt: '2026-12-18T09:00:00.000Z',
   },
   {
     id: 'edition-luxor-alabaster-lamp',
     slug: 'luxor-alabaster-lamp',
     featuredRank: 2,
     category: 'Lighting',
-    room: {
-      ar: 'غرفة النوم',
-      en: 'Bedroom',
-    },
+    room: { ar: 'غرفة النوم', en: 'Bedroom' },
     materialGroup: 'Alabaster',
     material: {
       ar: 'ألباستر مصري معرّق بالعسل مع قاعدة نحاس أصفر مصقول',
       en: 'Honey-veined Egyptian alabaster with brushed brass collar',
     },
-    dimensions: {
-      ar: 'ارتفاع 28 × قطر 14 سم',
-      en: 'H 28 × D 14 cm',
-    },
-    title: {
-      ar: 'مصباح ألباستر الأقصر',
-      en: 'Luxor Alabaster Table Lamp',
-    },
+    dimensions: { ar: 'ارتفاع 28 × قطر 14 سم', en: 'H 28 × D 14 cm' },
+    title: { ar: 'مصباح ألباستر الأقصر', en: 'Luxor Alabaster Table Lamp' },
     description: {
       ar: 'أسطوانة متكاملة من ألباستر الأقصر الشفاف المخرط، تنساب عبر عروقها إضاءة دافئة هادئة على طاولات السرير الجانبية وزوايا القراءة.',
       en: 'A single-piece turned cylinder of translucent Luxor alabaster resting on a weighted brass collar, diffusing warm amber light across quiet rooms.',
@@ -165,32 +146,22 @@ export const FIRST_EDITION_PRODUCTS: Product[] = [
     deliveryMinDays: 2,
     deliveryMaxDays: 4,
     offerId: 'first-edition',
+    seedSource: 'first-edition',
     status: 'live',
-    createdAt: '2026-12-01T09:05:00.000Z',
-    updatedAt: '2026-12-18T09:05:00.000Z',
   },
   {
     id: 'edition-cairo-brass-tray',
     slug: 'cairo-brass-tray',
     featuredRank: 3,
     category: 'Tableware',
-    room: {
-      ar: 'طاولة الطعام',
-      en: 'Dining Table',
-    },
+    room: { ar: 'طاولة الطعام', en: 'Dining Table' },
     materialGroup: 'Brass',
     material: {
       ar: 'نحاس أصفر مصري ثقيل مطروق يدوياً دون طلاء لامع',
       en: 'Heavy-gauge hand-forged unlacquered Egyptian brass',
     },
-    dimensions: {
-      ar: '42 × 28 × 2.5 سم',
-      en: '42 × 28 × 2.5 cm',
-    },
-    title: {
-      ar: 'صينية نحاس القاهرة المطروق',
-      en: 'Cairo Hand-Forged Brass Tray',
-    },
+    dimensions: { ar: '42 × 28 × 2.5 سم', en: '42 × 28 × 2.5 cm' },
+    title: { ar: 'صينية نحاس القاهرة المطروق', en: 'Cairo Hand-Forged Brass Tray' },
     description: {
       ar: 'صينية مستطيلة بحافة ناعمة من النحاس الأصفر المطروق، يزداد عمق لونها المعدني وتعتيقها الطبيعي مع الاستخدام اليومي على طاولة القهوة أو الطعام.',
       en: 'A rectangular tray forged from heavy brass sheet with a gently raised rim, left unlacquered so its patina deepens steadily with daily use.',
@@ -249,32 +220,22 @@ export const FIRST_EDITION_PRODUCTS: Product[] = [
     deliveryMinDays: 2,
     deliveryMaxDays: 4,
     offerId: 'first-edition',
+    seedSource: 'first-edition',
     status: 'live',
-    createdAt: '2026-12-01T09:10:00.000Z',
-    updatedAt: '2026-12-18T09:10:00.000Z',
   },
   {
     id: 'edition-akhmim-linen-throw',
     slug: 'akhmim-linen-throw',
     featuredRank: 4,
     category: 'Textiles',
-    room: {
-      ar: 'غرفة المعيشة',
-      en: 'Living Room',
-    },
+    room: { ar: 'غرفة المعيشة', en: 'Living Room' },
     materialGroup: 'Linen',
     material: {
       ar: 'كتان مصري طبيعي ثقيل الوزن منسوج على النول اليدوي',
       en: 'Heavyweight unbleached Egyptian flax linen woven on a handloom',
     },
-    dimensions: {
-      ar: '150 × 210 سم',
-      en: '150 × 210 cm',
-    },
-    title: {
-      ar: 'غطاء كتان أخميم المنسوج',
-      en: 'Akhmim Loomed Linen Throw',
-    },
+    dimensions: { ar: '150 × 210 سم', en: '150 × 210 cm' },
+    title: { ar: 'غطاء كتان أخميم المنسوج', en: 'Akhmim Loomed Linen Throw' },
     description: {
       ar: 'شال ومنسوج منزلي ثقيل من خيوط الكتان المصري غير المبيّض، بحواف مهدّبة معقودة يدوياً يلائم الأرائك وأسرّة الكتان طوال الفصول.',
       en: 'A generous heavyweight throw loomed from unbleached Egyptian flax yarn with hand-knotted selvedge fringe, softening effortlessly with every wash.',
@@ -333,32 +294,22 @@ export const FIRST_EDITION_PRODUCTS: Product[] = [
     deliveryMinDays: 2,
     deliveryMaxDays: 4,
     offerId: 'first-edition',
+    seedSource: 'first-edition',
     status: 'live',
-    createdAt: '2026-12-01T09:15:00.000Z',
-    updatedAt: '2026-12-18T09:15:00.000Z',
   },
   {
     id: 'edition-fayoum-stoneware-bowl',
     slug: 'fayoum-stoneware-bowl',
     featuredRank: 5,
     category: 'Ceramics',
-    room: {
-      ar: 'طاولة الطعام',
-      en: 'Dining Table',
-    },
+    room: { ar: 'طاولة الطعام', en: 'Dining Table' },
     materialGroup: 'Stoneware',
     material: {
       ar: 'خزف حجري مصري مشوي على حرارة عالية بطلاء معدني مطفأ',
       en: 'High-fired stoneware clay with iron-speckled satin glaze',
     },
-    dimensions: {
-      ar: 'قطر 24 × ارتفاع 10 سم',
-      en: 'D 24 × H 10 cm',
-    },
-    title: {
-      ar: 'وعاء خزف الفيوم العميق',
-      en: 'Fayoum Wheel-Thrown Bowl',
-    },
+    dimensions: { ar: 'قطر 24 × ارتفاع 10 سم', en: 'D 24 × H 10 cm' },
+    title: { ar: 'وعاء خزف الفيوم العميق', en: 'Fayoum Wheel-Thrown Bowl' },
     description: {
       ar: 'وعاء عميق مشكّل على الدولاب من طين الفيوم الغني بالحديد، بسطح خارجي خشن الملمس وحافة داخلية مزججة بنقاط معدنية هادئة.',
       en: 'A generous centrepiece bowl wheel-thrown from iron-rich Fayoum clay, leaving the lower exterior unglazed while sealing the interior in satin speckled glaze.',
@@ -417,32 +368,22 @@ export const FIRST_EDITION_PRODUCTS: Product[] = [
     deliveryMinDays: 2,
     deliveryMaxDays: 4,
     offerId: 'first-edition',
+    seedSource: 'first-edition',
     status: 'live',
-    createdAt: '2026-12-01T09:20:00.000Z',
-    updatedAt: '2026-12-18T09:20:00.000Z',
   },
   {
     id: 'edition-honed-travertine-dish',
     slug: 'honed-travertine-dish',
     featuredRank: 6,
     category: 'Entryway',
-    room: {
-      ar: 'المدخل',
-      en: 'Entryway',
-    },
+    room: { ar: 'المدخل', en: 'Entryway' },
     materialGroup: 'Travertine',
     material: {
       ar: 'حجر ترافرتين طبيعي مصقول بحواف مشذبة يدوياً',
       en: 'Honed natural travertine with hand-chiselled edges',
     },
-    dimensions: {
-      ar: '30 × 18 × 3.5 سم',
-      en: '30 × 18 × 3.5 cm',
-    },
-    title: {
-      ar: 'طبق ترافرتين للمدخل',
-      en: 'Honed Travertine Entryway Dish',
-    },
+    dimensions: { ar: '30 × 18 × 3.5 سم', en: '30 × 18 × 3.5 cm' },
+    title: { ar: 'طبق ترافرتين للمدخل', en: 'Honed Travertine Entryway Dish' },
     description: {
       ar: 'قطعة مكتبية ومدخلية ثقيلة منحوتة من حجر الترافرتين بحوض داخلي ناعم لجمع المفاتيح والنظارات والمقتنيات اليومية بهدوء.',
       en: 'A substantial console valet carved from solid travertine with a honed recessed basin for keys, eyewear, and daily objects at the threshold.',
@@ -501,46 +442,37 @@ export const FIRST_EDITION_PRODUCTS: Product[] = [
     deliveryMinDays: 2,
     deliveryMaxDays: 4,
     offerId: 'first-edition',
+    seedSource: 'first-edition',
     status: 'live',
-    createdAt: '2026-12-01T09:25:00.000Z',
-    updatedAt: '2026-12-18T09:25:00.000Z',
   },
 ];
 
-const FIRST_EDITION_BY_SLUG = new Map(
-  FIRST_EDITION_PRODUCTS.map((p) => [p.slug, p]),
-);
-
-export function mergeWithFirstEdition(firestoreLiveProducts: Product[]): Product[] {
-  const bySlug = new Map<string, Product>();
-
-  for (const curated of FIRST_EDITION_PRODUCTS) {
-    bySlug.set(curated.slug, curated);
-  }
-
-  for (const docItem of firestoreLiveProducts) {
-    const fallback = FIRST_EDITION_BY_SLUG.get(docItem.slug);
-    bySlug.set(docItem.slug, {
-      ...fallback,
-      ...docItem,
-      room: docItem.room?.ar ? docItem.room : fallback?.room,
-      materialGroup: docItem.materialGroup || fallback?.materialGroup,
-      material:
-        docItem.material?.ar || docItem.material?.en
-          ? docItem.material
-          : fallback?.material,
-      dimensions:
-        docItem.dimensions?.ar || docItem.dimensions?.en
-          ? docItem.dimensions
-          : fallback?.dimensions,
-    });
-  }
-
-  return Array.from(bySlug.values()).sort(
-    (a, b) => (a.featuredRank ?? 999) - (b.featuredRank ?? 999),
-  );
+export function resolveFirstEditionBySlug(slug: string): Product | undefined {
+  const clean = slug.trim().toLowerCase();
+  return FIRST_EDITION_PRODUCTS.find((p) => p.slug.toLowerCase() === clean);
 }
 
-export function resolveFirstEditionBySlug(slug: string): Product | null {
-  return FIRST_EDITION_BY_SLUG.get(slug) ?? null;
+export function mergeWithFirstEdition(firestoreLiveProducts: Product[]): Product[] {
+  if (!firestoreLiveProducts || firestoreLiveProducts.length === 0) {
+    return [];
+  }
+  return firestoreLiveProducts.map((live) => {
+    const fallback = FIRST_EDITION_PRODUCTS.find(
+      (p) => p.slug.toLowerCase() === live.slug.toLowerCase(),
+    );
+    if (!fallback) return live;
+    return {
+      ...fallback,
+      ...live,
+      room: live.room ?? fallback.room,
+      materialGroup: live.materialGroup ?? fallback.materialGroup,
+      material: live.material ?? fallback.material,
+      dimensions: live.dimensions ?? fallback.dimensions,
+      boxContents: live.boxContents ?? fallback.boxContents,
+      story: live.story ?? fallback.story,
+      care: live.care ?? fallback.care,
+      images: live.images && live.images.length > 0 ? live.images : fallback.images,
+      variants: live.variants && live.variants.length > 0 ? live.variants : fallback.variants,
+    };
+  });
 }

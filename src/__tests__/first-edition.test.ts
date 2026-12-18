@@ -37,10 +37,13 @@ describe('First Edition Catalog & Bilingual Root SEO', () => {
     }
   });
 
-  it('resolves First Edition objects by slug and merges safely with Firestore items', () => {
+  it('enriches existing Firestore live objects without injecting unseeded static products', () => {
     const vessel = resolveFirstEditionBySlug('siwa-limestone-vessel');
     expect(vessel).not.toBeNull();
     expect(vessel?.title.en).toBe('Siwa Limestone Vessel');
+    expect(vessel?.seedSource).toBe('first-edition');
+
+    expect(mergeWithFirstEdition([])).toEqual([]);
 
     const merged = mergeWithFirstEdition([
       {
@@ -50,7 +53,7 @@ describe('First Edition Catalog & Bilingual Root SEO', () => {
         materialGroup: undefined,
       },
     ]);
-    expect(merged).toHaveLength(6);
+    expect(merged).toHaveLength(1);
     const updated = merged.find((p) => p.slug === 'siwa-limestone-vessel');
     expect(updated?.priceEgp).toBe(3900);
     expect(updated?.room?.ar).toBe('غرفة المعيشة');

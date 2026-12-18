@@ -46,7 +46,7 @@ export default function PoliciesPage() {
             {t('deliveryTableTitle')}
           </h2>
           {settings.freeShippingThresholdEgp > 0 && (
-            <p className="text-[13px] text-[#785A32]">
+            <p className="text-[13px] text-[#785A32]" suppressHydrationWarning>
               {t('freeAboveNote', {
                 amount: formatMoney(
                   settings.freeShippingThresholdEgp,
@@ -85,10 +85,10 @@ export default function PoliciesPage() {
                 return (
                   <tr key={dest}>
                     <td className="py-3 px-4 text-[#171614]">{tDest(dest)}</td>
-                    <td className="py-3 px-4 tabular-nums text-[#171614]">
+                    <td className="py-3 px-4 tabular-nums text-[#171614]" suppressHydrationWarning>
                       {formatMoney(standardFee, currency, locale, rates)}
                     </td>
-                    <td className="py-3 px-4 tabular-nums text-[#171614]">
+                    <td className="py-3 px-4 tabular-nums text-[#171614]" suppressHydrationWarning>
                       {formatMoney(expressFee, currency, locale, rates)}
                     </td>
                     <td className="py-3 px-4 tabular-nums text-[#5A554C]">

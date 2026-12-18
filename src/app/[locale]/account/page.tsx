@@ -24,7 +24,7 @@ import {
 import { formatMoney, formatNumber } from '@/lib/currency';
 import { useStore } from '@/components/StoreProvider';
 import type { Order, DestinationCountry } from '@/types/maat';
-import { SHORTEST_MARKETS_FIRST } from '@/lib/delivery';
+import { SHORTEST_MARKETS_FIRST, formatFullDate } from '@/lib/delivery';
 
 export default function AccountPage() {
   const t = useTranslations('account');
@@ -520,17 +520,15 @@ export default function AccountPage() {
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
                   <div className="flex items-center gap-2">
                     <span className="font-semibold text-[#171614] tabular-nums">{ord.orderNumber}</span>
-                    <span className="text-[#5A554C]">
-                      ({new Date(ord.createdAt).toLocaleDateString(
-                        locale === 'ar' ? 'ar-EG' : 'en-GB',
-                      )})
+                    <span className="text-[#5A554C]" suppressHydrationWarning>
+                      ({formatFullDate(ord.createdAt, locale)})
                     </span>
                   </div>
                   <div className="flex items-center gap-3">
                     <span className="px-2 py-0.5 border border-[rgba(23,22,20,0.2)] text-[12px]">
                       {tTrack(`status.${ord.status}` as never)}
                     </span>
-                    <span className="font-semibold tabular-nums">
+                    <span className="font-semibold tabular-nums" suppressHydrationWarning>
                       {formatMoney(ord.total, currency, locale, rates)}
                     </span>
                   </div>

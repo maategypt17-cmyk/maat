@@ -422,7 +422,7 @@ export default function CheckoutPage() {
                   : 'border-[rgba(23,22,20,0.2)]'
               }`}
             >
-              <span className="text-[14px] text-[#171614]">
+              <span className="text-[14px] text-[#171614]" suppressHydrationWarning>
                 {t('standardShipping', {
                   amount:
                     standardCostEgp === 0
@@ -446,7 +446,7 @@ export default function CheckoutPage() {
                   : 'border-[rgba(23,22,20,0.2)]'
               }`}
             >
-              <span className="text-[14px] text-[#171614]">
+              <span className="text-[14px] text-[#171614]" suppressHydrationWarning>
                 {t('expressShipping', {
                   amount: formatMoney(expressCostEgp, currency, locale, rates),
                   date: formatArrivalDate(expressDate, locale),
@@ -612,7 +612,7 @@ export default function CheckoutPage() {
             </div>
           </div>
 
-          <p className="text-[14px] text-[#785A32]">
+          <p className="text-[14px] text-[#785A32]" suppressHydrationWarning>
             {t('promisedDate', {
               date: formatArrivalDate(promisedDate, locale),
             })}

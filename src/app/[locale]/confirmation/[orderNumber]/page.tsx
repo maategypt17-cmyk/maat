@@ -128,14 +128,14 @@ export default function ConfirmationPage({
           {typeof summary.totalEgp === 'number' && (
             <div className="py-4 flex justify-between gap-4">
               <dt className="text-[#5A554C]">{t('amountLabel')}</dt>
-              <dd className="tabular-nums font-semibold text-[#171614]">
+              <dd className="tabular-nums font-semibold text-[#171614]" suppressHydrationWarning>
                 {formatMoney(summary.totalEgp, currency, locale, rates)}
               </dd>
             </div>
           )}
           <div className="py-4 flex justify-between gap-4">
             <dt className="text-[#5A554C]">{t('promisedDateLabel')}</dt>
-            <dd className="text-[#785A32]">
+            <dd className="text-[#785A32]" suppressHydrationWarning>
               {formatArrivalDate(new Date(summary.promisedDeliveryDate), locale)}
             </dd>
           </div>

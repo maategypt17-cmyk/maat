@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/routing';
 import { useStore } from '@/components/StoreProvider';
 import { ResilientImage } from '@/components/ResilientImage';
+import { Money } from '@/components/Money';
 import { adminListAllProducts, listLiveProducts } from '@/lib/store-service';
 import { ADMIN_ALLOWLIST_EMAIL } from '@/lib/firebase';
 import { formatMoney, formatNumber } from '@/lib/currency';
@@ -27,8 +28,16 @@ export function CollectionClient({
   const t = useTranslations('collection');
   const tHome = useTranslations('home');
   const tDest = useTranslations('destinations');
-  const { locale, currency, rates, destination, setDestination, user, authReady } =
-    useStore();
+  const {
+    locale,
+    currency,
+    currencyReady,
+    rates,
+    destination,
+    setDestination,
+    user,
+    authReady,
+  } = useStore();
 
   const [products, setProducts] = useState<Product[]>(initialProducts);
   const [loading, setLoading] = useState(false);
@@ -341,8 +350,10 @@ export function CollectionClient({
                 >
                   {SHORTEST_MARKETS_FIRST.map((d) => (
                     <option key={d} value={d}>
-                      {tDest(d)} (
-                      {formatMoney(calculateShippingEgp(d), currency, locale, rates)})
+                      {tDest(d)}
+                      {currencyReady
+                        ? ` (${formatMoney(calculateShippingEgp(d), currency, locale, rates)})`
+                        : ''}
                     </option>
                   ))}
                 </select>
@@ -738,9 +749,12 @@ export function CollectionClient({
                   </p>
                 )}
                 <p className="text-[16px] font-semibold text-[#171614] tabular-nums pt-0.5">
-                  {formatMoney(item.priceEgp, currency, locale, rates)}
+                  <Money amountEgp={item.priceEgp} />
                 </p>
-                <p className="text-[13px] text-[#785A32]">
+                <p
+                  className="text-[13px] text-[#785A32]"
+                  suppressHydrationWarning
+                >
                   {tHome('arrivesBy', {
                     date: formatArrivalDate(
                       calculatePromisedDeliveryDate(

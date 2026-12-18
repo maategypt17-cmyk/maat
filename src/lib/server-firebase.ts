@@ -1,17 +1,6 @@
-import { getApps, initializeApp } from 'firebase-admin/app';
-import { getAuth } from 'firebase-admin/auth';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 export const ADMIN_ALLOWLIST_EMAIL = 'maategypt17@gmail.com';
-
-function ensureAdminAuthApp() {
-  if (getApps().length === 0) {
-    initializeApp({
-      projectId: firebaseConfig.projectId,
-    });
-  }
-  return getAuth();
-}
 
 export interface VerifiedAdminContext {
   email: string;
@@ -30,17 +19,33 @@ export async function verifyAdminRequest(
   if (!idToken) return null;
 
   try {
-    const auth = ensureAdminAuthApp();
-    const decoded = await auth.verifyIdToken(idToken);
+    const res = await fetch(
+      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${firebaseConfig.apiKey}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken }),
+      },
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      users?: Array<{
+        localId: string;
+        email?: string;
+        emailVerified?: boolean;
+      }>;
+    };
+    const user = data.users?.[0];
     if (
-      decoded.email_verified !== true ||
-      decoded.email?.toLowerCase() !== ADMIN_ALLOWLIST_EMAIL.toLowerCase()
+      !user ||
+      user.emailVerified !== true ||
+      user.email?.toLowerCase() !== ADMIN_ALLOWLIST_EMAIL.toLowerCase()
     ) {
       return null;
     }
     return {
-      email: decoded.email,
-      uid: decoded.uid,
+      email: user.email,
+      uid: user.localId,
       idToken,
     };
   } catch {

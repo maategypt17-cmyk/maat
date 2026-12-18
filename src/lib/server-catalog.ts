@@ -1,6 +1,6 @@
 import firebaseConfig from '../../firebase-applet-config.json';
 import { fromFirestoreValue } from './server-firebase';
-import { mergeWithFirstEdition, resolveFirstEditionBySlug } from './first-edition';
+import { mergeWithFirstEdition } from './first-edition';
 import type { LocalizedText, Product, StoreSettings } from '@/types/maat';
 
 const FIRESTORE_DOCUMENTS_BASE = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/${firebaseConfig.firestoreDatabaseId}/documents`;
@@ -72,6 +72,8 @@ function mapPlainProduct(id: string, raw: Record<string, unknown>): Product {
         }
       : undefined,
     offerId: String(raw.offerId ?? ''),
+    seedSource: raw.seedSource ? String(raw.seedSource) : undefined,
+    lastOrderId: raw.lastOrderId ? String(raw.lastOrderId) : undefined,
     featuredRank:
       typeof raw.featuredRank === 'number' ? raw.featuredRank : undefined,
     status: (raw.status as Product['status']) ?? 'draft',
@@ -98,7 +100,7 @@ export async function listServerLiveProducts(): Promise<Product[]> {
           limit: 60,
         },
       }),
-      next: { revalidate: 300 },
+      next: { revalidate: 60 },
     });
     if (!res.ok) return mergeWithFirstEdition([]);
     const rows = (await res.json()) as Array<{
@@ -157,9 +159,9 @@ export async function getServerLiveProductBySlug(
           limit: 1,
         },
       }),
-      next: { revalidate: 300 },
+      next: { revalidate: 60 },
     });
-    if (!res.ok) return resolveFirstEditionBySlug(slug);
+    if (!res.ok) return null;
     const rows = (await res.json()) as Array<{
       document?: {
         name?: string;
@@ -167,31 +169,17 @@ export async function getServerLiveProductBySlug(
       };
     }>;
     const docObj = rows.find((r) => Boolean(r.document?.fields))?.document;
-    if (!docObj?.fields) return resolveFirstEditionBySlug(slug);
+    if (!docObj?.fields) return null;
     const id = docObj.name?.split('/').pop() ?? '';
     const plain: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(docObj.fields)) {
       plain[k] = fromFirestoreValue(v);
     }
     const mapped = mapPlainProduct(id, plain);
-    const curated = resolveFirstEditionBySlug(slug);
-    if (!curated) return mapped;
-    return {
-      ...curated,
-      ...mapped,
-      room: mapped.room?.ar ? mapped.room : curated.room,
-      materialGroup: mapped.materialGroup || curated.materialGroup,
-      material:
-        mapped.material?.ar || mapped.material?.en
-          ? mapped.material
-          : curated.material,
-      dimensions:
-        mapped.dimensions?.ar || mapped.dimensions?.en
-          ? mapped.dimensions
-          : curated.dimensions,
-    };
+    const [enriched] = mergeWithFirstEdition([mapped]);
+    return enriched ?? mapped;
   } catch {
-    return resolveFirstEditionBySlug(slug);
+    return null;
   }
 }
 

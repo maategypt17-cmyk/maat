@@ -115,9 +115,13 @@ export default function AdminPage() {
   const [publishingStarter, setPublishingStarter] = useState(false);
   const [publishingFirstEdition, setPublishingFirstEdition] = useState(false);
   const [previewDrafts, setPreviewDrafts] = useState(false);
+  const [notifyChannelConfigured, setNotifyChannelConfigured] = useState<
+    boolean | null
+  >(null);
 
   // Product editor state
   const [editingId, setEditingId] = useState<string>('');
+  const [editingSeedSource, setEditingSeedSource] = useState<string>('');
   const [slug, setSlug] = useState('');
   const [category, setCategory] = useState('Objects');
   const [titleAr, setTitleAr] = useState('');
@@ -147,6 +151,7 @@ export default function AdminPage() {
   const [seoDescAr, setSeoDescAr] = useState('');
   const [seoDescEn, setSeoDescEn] = useState('');
   const [variants, setVariants] = useState<ProductVariant[]>([EMPTY_VARIANT]);
+  const [alertConfigured, setAlertConfigured] = useState<boolean | null>(null);
 
   // Order editor state
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
@@ -272,6 +277,16 @@ export default function AdminPage() {
       setSupplierRules(rules);
       setRuleChanges(changes);
       setStoreSettings(stg);
+
+      try {
+        const notifyRes = await fetch('/api/orders/notify', { cache: 'no-store' });
+        if (notifyRes.ok) {
+          const notifyJson = (await notifyRes.json()) as { configured?: boolean };
+          setAlertConfigured(Boolean(notifyJson.configured));
+        }
+      } catch {
+        setAlertConfigured(false);
+      }
     } catch (err) {
       setFeedback(err instanceof Error ? err.message : String(err));
     } finally {
@@ -285,6 +300,13 @@ export default function AdminPage() {
     }
   }, [authReady, isAuthorizedAdmin]);
 
+  const pendingOrdersCount = useMemo(
+    () =>
+      orders.filter(
+        (o) => o.status === 'placed' || o.paymentStatus === 'pending',
+      ).length,
+    [orders],
+  );
   const rankedDemands = useMemo(() => rankDemandRequests(demands), [demands]);
   const todayKey = getCairoDayKey();
   const dailyCapUsd = guardrails?.dailyCapUsd ?? DEFAULT_DAILY_CAP_USD;
@@ -323,6 +345,7 @@ export default function AdminPage() {
 
   const resetProductForm = () => {
     setEditingId('');
+    setEditingSeedSource('');
     setSlug('');
     setCategory('Objects');
     setTitleAr('');
@@ -351,11 +374,13 @@ export default function AdminPage() {
     setSeoTitleEn('');
     setSeoDescAr('');
     setSeoDescEn('');
+    setEditingSeedSource('');
     setVariants([EMPTY_VARIANT]);
   };
 
   const loadProductForEdit = (p: Product) => {
     setEditingId(p.id);
+    setEditingSeedSource(p.seedSource ?? '');
     setSlug(p.slug);
     setCategory(p.category);
     setTitleAr(p.title.ar);
@@ -384,6 +409,7 @@ export default function AdminPage() {
     setSeoTitleEn(p.seo?.title?.en ?? '');
     setSeoDescAr(p.seo?.description?.ar ?? '');
     setSeoDescEn(p.seo?.description?.en ?? '');
+    setEditingSeedSource(p.seedSource ?? '');
     setVariants(p.variants.length > 0 ? p.variants : [EMPTY_VARIANT]);
   };
 
@@ -433,6 +459,7 @@ export default function AdminPage() {
                 description: { ar: seoDescAr, en: seoDescEn },
               }
             : undefined,
+        seedSource: editingSeedSource || undefined,
         variants,
       });
       setFeedback(`Saved product ${id}`);
@@ -757,8 +784,18 @@ export default function AdminPage() {
 
   if (!authReady) {
     return (
-      <div className="min-h-screen flex items-center justify-center px-6">
-        <p className="text-[14px] text-[#5A554C]">Checking session...</p>
+      <div
+        aria-busy="true"
+        aria-label="Loading console"
+        className="min-h-screen bg-[#F6F2EA] px-6 py-10"
+      >
+        <div className="mx-auto max-w-[1280px] space-y-8">
+          <div className="h-12 w-full bg-[#EFEAE0] border border-[rgba(23,22,20,0.08)]" />
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            <div className="lg:col-span-6 h-80 bg-[#EFEAE0] border border-[rgba(23,22,20,0.08)]" />
+            <div className="lg:col-span-6 h-80 bg-[#EFEAE0] border border-[rgba(23,22,20,0.08)]" />
+          </div>
+        </div>
       </div>
     );
   }
@@ -825,7 +862,7 @@ export default function AdminPage() {
     return (
       <div className="min-h-screen flex items-center justify-center px-6">
         <div className="max-w-md w-full border border-[rgba(23,22,20,0.16)] p-8 space-y-4">
-          <h1 className="text-[18px] font-normal">Access Restricted</h1>
+          <h1 className="text-[18px] font-normal">Not authorized</h1>
           <p className="text-[14px] text-[#5A554C]">
             Signed in as {user.email}. Only {ADMIN_ALLOWLIST_EMAIL} may access
             /admin.
@@ -873,7 +910,11 @@ export default function AdminPage() {
                 {tKey === 'products'
                   ? `Products (${products.length})`
                   : tKey === 'orders'
-                    ? `Orders (${orders.length})`
+                    ? `Orders (${orders.length}${
+                        pendingOrdersCount > 0
+                          ? ` · ${pendingOrdersCount} pending`
+                          : ''
+                      })`
                     : tKey === 'demands'
                       ? `Demands (${demands.length})`
                       : tKey === 'agent'
@@ -887,6 +928,15 @@ export default function AdminPage() {
         </div>
 
         <div className="flex items-center gap-4 text-[13px]">
+          {pendingOrdersCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setTab('orders')}
+              className="px-2.5 py-1 border border-[#785A32] text-[#785A32] text-[12px] tabular-nums cursor-pointer"
+            >
+              Pending orders: {pendingOrdersCount}
+            </button>
+          )}
           <span className="text-[#5A554C]">{user.email}</span>
           <button
             type="button"
@@ -899,6 +949,16 @@ export default function AdminPage() {
       </header>
 
       <main className="mx-auto max-w-[1280px] px-6 py-10 space-y-8">
+        {alertConfigured === false && (
+          <div
+            role="status"
+            className="border border-[#8B2E2E] p-3 text-[13px] text-[#8B2E2E]"
+          >
+            No alert channel configured — set RESEND_API_KEY in deployment
+            secrets to receive order arrival emails.
+          </div>
+        )}
+
         {feedback && (
           <div className="border border-[#785A32] p-3 text-[13px] text-[#785A32]">
             {feedback}
@@ -1383,8 +1443,8 @@ export default function AdminPage() {
         {tab === 'orders' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
             <div className="lg:col-span-7 space-y-3">
-              <h2 className="text-[17px] font-normal border-b border-[rgba(23,22,20,0.14)] pb-3">
-                Incoming orders ({orders.length})
+              <h2 className="text-[17px] font-normal border-b border-[rgba(23,22,20,0.14)] pb-3 tabular-nums">
+                Incoming orders ({orders.length} · Pending: {pendingOrdersCount})
               </h2>
               {orders.length === 0 ? (
                 <p className="text-[14px] text-[#5A554C]">

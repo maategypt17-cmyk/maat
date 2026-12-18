@@ -54,6 +54,7 @@ export interface Product {
   description: LocalizedText;
   category: string;
   priceEgp: number;
+  salePriceEgp?: number;
   images: string[];
   variants: ProductVariant[];
   deliveryMinDays: number;
@@ -73,6 +74,8 @@ export interface Product {
   };
   reviews?: ProductReview[];
   offerId: string;
+  seedSource?: string;
+  lastOrderId?: string;
   featuredRank?: number;
   status: 'draft' | 'live' | 'archived';
   createdAt?: string;
@@ -147,6 +150,7 @@ export interface Order {
   destinationCountry?: DestinationCountry;
   shippingMethod?: ShippingMethod;
   phoneLast4?: string;
+  trackingToken?: string;
   items: OrderItem[];
   subtotal: number;
   shipping: number;
@@ -172,9 +176,21 @@ export interface Order {
   };
 }
 
+export type PaymentDisplayStatusKey =
+  | 'card_paid'
+  | 'card_failed'
+  | 'card_pending'
+  | 'instapay_pending'
+  | 'wallet_pending'
+  | 'cod_pending'
+  | 'pending'
+  | 'paid'
+  | 'failed';
+
 export interface OrderTrackingProjection {
   orderNumber: string;
   orderId: string;
+  trackingToken?: string;
   status: OrderStatus;
   paymentStatus: string;
   paymentMethod: 'cod' | 'card' | 'instapay' | 'wallet';

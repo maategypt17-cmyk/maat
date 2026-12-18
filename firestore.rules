@@ -36,7 +36,7 @@ service cloud.firestore {
         'slug', 'title', 'description', 'category', 'priceEgp', 'images', 'variants',
         'deliveryMinDays', 'deliveryMaxDays', 'offerId', 'status',
         'material', 'materialGroup', 'room', 'dimensions', 'boxContents', 'story', 'care', 'origin',
-        'weightGrams', 'seo', 'reviews', 'featuredRank',
+        'weightGrams', 'seo', 'reviews', 'featuredRank', 'seedSource', 'lastOrderId',
         'createdAt', 'updatedAt'
       ])
       && data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 140
@@ -48,6 +48,8 @@ service cloud.firestore {
       && data.description.en is string && data.description.en.size() <= 4000
       && (!data.keys().hasAny(['origin']) || (data.origin is string && data.origin.size() <= 160))
       && (!data.keys().hasAny(['weightGrams']) || (data.weightGrams is number && data.weightGrams > 0 && data.weightGrams <= 500000))
+      && (!data.keys().hasAny(['seedSource']) || (data.seedSource is string && data.seedSource.size() <= 60))
+      && (!data.keys().hasAny(['lastOrderId']) || (data.lastOrderId is string && data.lastOrderId.size() <= 128))
       && data.priceEgp is number && data.priceEgp > 0 && data.priceEgp <= 1000000
       && data.images is list && data.images.size() <= 12
       && data.variants is list && data.variants.size() <= 30
@@ -57,34 +59,176 @@ service cloud.firestore {
       && data.status in ['draft', 'live', 'archived'];
     }
 
-    function isValidOrderCreate(data) {
+    function variantDecrementOk(oldList, newList, idx) {
+      return idx >= oldList.size()
+        || (
+          newList[idx] is map
+          && oldList[idx] is map
+          && newList[idx].keys().hasAll(['id', 'sku', 'size', 'color', 'labelAr', 'labelEn', 'stock'])
+          && newList[idx].id == oldList[idx].id
+          && newList[idx].sku == oldList[idx].sku
+          && newList[idx].size == oldList[idx].size
+          && newList[idx].color == oldList[idx].color
+          && newList[idx].labelAr == oldList[idx].labelAr
+          && newList[idx].labelEn == oldList[idx].labelEn
+          && newList[idx].stock is int
+          && newList[idx].stock >= 0
+          && newList[idx].stock <= oldList[idx].stock
+        );
+    }
+
+    function sumVariantStock(list) {
+      return (list.size() > 0 ? list[0].stock : 0)
+        + (list.size() > 1 ? list[1].stock : 0)
+        + (list.size() > 2 ? list[2].stock : 0)
+        + (list.size() > 3 ? list[3].stock : 0)
+        + (list.size() > 4 ? list[4].stock : 0)
+        + (list.size() > 5 ? list[5].stock : 0)
+        + (list.size() > 6 ? list[6].stock : 0)
+        + (list.size() > 7 ? list[7].stock : 0)
+        + (list.size() > 8 ? list[8].stock : 0)
+        + (list.size() > 9 ? list[9].stock : 0);
+    }
+
+    function variantsDecrementValid(oldList, newList) {
+      return oldList is list
+        && newList is list
+        && oldList.size() >= 1
+        && oldList.size() <= 10
+        && newList.size() == oldList.size()
+        && variantDecrementOk(oldList, newList, 0)
+        && variantDecrementOk(oldList, newList, 1)
+        && variantDecrementOk(oldList, newList, 2)
+        && variantDecrementOk(oldList, newList, 3)
+        && variantDecrementOk(oldList, newList, 4)
+        && variantDecrementOk(oldList, newList, 5)
+        && variantDecrementOk(oldList, newList, 6)
+        && variantDecrementOk(oldList, newList, 7)
+        && variantDecrementOk(oldList, newList, 8)
+        && variantDecrementOk(oldList, newList, 9)
+        && sumVariantStock(newList) < sumVariantStock(oldList);
+    }
+
+    function isValidCustomerStockDecrement() {
+      return existing().status == 'live'
+        && incoming().diff(existing()).affectedKeys().hasOnly(['variants', 'lastOrderId', 'updatedAt'])
+        && incoming().keys().hasAll(['lastOrderId'])
+        && incoming().lastOrderId is string
+        && isValidId(incoming().lastOrderId)
+        && (!existing().keys().hasAny(['lastOrderId']) || incoming().lastOrderId != existing().lastOrderId)
+        && variantsDecrementValid(existing().variants, incoming().variants)
+        && existsAfter(/databases/$(database)/documents/orders/$(incoming().lastOrderId))
+        && getAfter(/databases/$(database)/documents/orders/$(incoming().lastOrderId)).data.createdAt == request.time;
+    }
+
+    function storeSettingsThreshold() {
+      return exists(/databases/$(database)/documents/settings/store)
+        && get(/databases/$(database)/documents/settings/store).data.freeShippingThresholdEgp is number
+        ? get(/databases/$(database)/documents/settings/store).data.freeShippingThresholdEgp
+        : 3500;
+    }
+
+    function storeSettingsCodFee() {
+      return exists(/databases/$(database)/documents/settings/store)
+        && get(/databases/$(database)/documents/settings/store).data.codFeeEgp is number
+        && get(/databases/$(database)/documents/settings/store).data.codFeeEgp >= 0
+        ? get(/databases/$(database)/documents/settings/store).data.codFeeEgp
+        : 35;
+    }
+
+    function baseShipping(dest) {
+      return dest == 'EG_CAIRO' ? 75 : (dest == 'EG_OTHER' ? 110 : (dest == 'AE' ? 450 : (dest == 'SA' ? 490 : 850)));
+    }
+
+    function expressSurcharge(dest) {
+      return dest == 'EG_CAIRO' ? 80 : (dest == 'EG_OTHER' ? 95 : (dest == 'AE' ? 180 : (dest == 'SA' ? 180 : 260)));
+    }
+
+    function expectedShipping(dest, method, subtotal) {
+      return ((dest == 'EG_CAIRO' || dest == 'EG_OTHER') && method == 'standard' && storeSettingsThreshold() > 0 && subtotal >= storeSettingsThreshold())
+        ? 0
+        : (baseShipping(dest) + (method == 'express' ? expressSurcharge(dest) : 0));
+    }
+
+    function expectedCodFee(dest, payMethod) {
+      return (payMethod == 'cod' && (dest == 'EG_CAIRO' || dest == 'EG_OTHER'))
+        ? storeSettingsCodFee()
+        : 0;
+    }
+
+    function isValidOrderItem(item, orderId) {
+      return item is map
+        && item.keys().hasAll(['productId', 'variantId', 'qty', 'unitPrice'])
+        && item.keys().hasOnly(['productId', 'variantId', 'qty', 'unitPrice'])
+        && item.productId is string && isValidId(item.productId)
+        && item.variantId is string && item.variantId.size() >= 1 && item.variantId.size() <= 128
+        && item.qty is int && item.qty >= 1 && item.qty <= 50
+        && item.unitPrice is number && item.unitPrice > 0
+        && get(/databases/$(database)/documents/products/$(item.productId)).data.status == 'live'
+        && item.unitPrice == get(/databases/$(database)/documents/products/$(item.productId)).data.priceEgp
+        && getAfter(/databases/$(database)/documents/products/$(item.productId)).data.lastOrderId == orderId;
+    }
+
+    function allOrderItemsValid(items, orderId) {
+      return (items.size() < 1 || isValidOrderItem(items[0], orderId))
+        && (items.size() < 2 || isValidOrderItem(items[1], orderId))
+        && (items.size() < 3 || isValidOrderItem(items[2], orderId))
+        && (items.size() < 4 || isValidOrderItem(items[3], orderId))
+        && (items.size() < 5 || isValidOrderItem(items[4], orderId))
+        && (items.size() < 6 || isValidOrderItem(items[5], orderId))
+        && (items.size() < 7 || isValidOrderItem(items[6], orderId))
+        && (items.size() < 8 || isValidOrderItem(items[7], orderId));
+    }
+
+    function expectedSubtotal(items) {
+      return (items.size() > 0 ? items[0].unitPrice * items[0].qty : 0)
+        + (items.size() > 1 ? items[1].unitPrice * items[1].qty : 0)
+        + (items.size() > 2 ? items[2].unitPrice * items[2].qty : 0)
+        + (items.size() > 3 ? items[3].unitPrice * items[3].qty : 0)
+        + (items.size() > 4 ? items[4].unitPrice * items[4].qty : 0)
+        + (items.size() > 5 ? items[5].unitPrice * items[5].qty : 0)
+        + (items.size() > 6 ? items[6].unitPrice * items[6].qty : 0)
+        + (items.size() > 7 ? items[7].unitPrice * items[7].qty : 0);
+    }
+
+    function isValidOrderCreate(data, orderId) {
       return data.keys().hasAll([
-        'orderNumber', 'createdAt', 'locale', 'currency', 'items', 'subtotal',
-        'shipping', 'codFee', 'total', 'paymentMethod', 'paymentStatus',
+        'orderNumber', 'trackingToken', 'createdAt', 'locale', 'currency', 'items',
+        'subtotal', 'shipping', 'codFee', 'total', 'paymentMethod', 'paymentStatus',
+        'destinationCountry', 'shippingMethod',
         'customer', 'promisedDeliveryDate', 'status', 'idempotencyKey',
         'supplierOrderIds', 'tracking', 'costSnapshot'
       ])
       && data.keys().hasOnly([
-        'orderNumber', 'createdAt', 'locale', 'currency', 'items', 'subtotal',
-        'shipping', 'codFee', 'total', 'paymentMethod', 'paymentStatus',
+        'orderNumber', 'trackingToken', 'createdAt', 'locale', 'currency', 'items',
+        'subtotal', 'shipping', 'codFee', 'total', 'paymentMethod', 'paymentStatus',
         'customer', 'promisedDeliveryDate', 'status', 'idempotencyKey',
         'supplierOrderIds', 'tracking', 'costSnapshot',
         'destinationCountry', 'displayCurrency', 'displayTotal',
         'shippingMethod', 'phoneLast4', 'customerId'
       ])
-      && data.orderNumber is string && data.orderNumber.size() >= 6 && data.orderNumber.size() <= 40
+      && data.orderNumber is string && data.orderNumber.matches('^MAAT-[0-9]{8}-[A-Z0-9]{10}$')
+      && data.trackingToken is string && data.trackingToken.matches('^[A-Za-z0-9]{16,40}$')
       && data.createdAt == request.time
       && data.locale in ['ar', 'en']
       && data.currency == 'EGP'
-      && data.items is list && data.items.size() >= 1 && data.items.size() <= 50
-      && data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 5000000
-      && data.shipping is number && data.shipping >= 0 && data.shipping <= 50000
-      && data.codFee is number && data.codFee >= 0 && data.codFee <= 10000
-      && data.total is number && data.total > 0 && data.total <= 5000000
+      && data.destinationCountry in ['EG_CAIRO', 'EG_OTHER', 'AE', 'SA', 'INTL']
+      && data.shippingMethod in ['standard', 'express']
       && data.paymentMethod in ['cod', 'card', 'instapay', 'wallet']
+      && (data.paymentMethod != 'cod' || data.destinationCountry in ['EG_CAIRO', 'EG_OTHER'])
       && data.paymentStatus == 'pending'
       && data.status == 'placed'
       && data.idempotencyKey is string && data.idempotencyKey.size() >= 8 && data.idempotencyKey.size() <= 128
+      && data.items is list && data.items.size() >= 1 && data.items.size() <= 8
+      && allOrderItemsValid(data.items, orderId)
+      && data.subtotal is number && data.subtotal > 0 && data.subtotal <= 5000000
+      && data.subtotal == expectedSubtotal(data.items)
+      && data.shipping is number && data.shipping >= 0 && data.shipping <= 50000
+      && data.shipping == expectedShipping(data.destinationCountry, data.shippingMethod, data.subtotal)
+      && data.codFee is number && data.codFee >= 0 && data.codFee <= 10000
+      && data.codFee == expectedCodFee(data.destinationCountry, data.paymentMethod)
+      && data.total is number && data.total > 0 && data.total <= 5000000
+      && data.total == data.subtotal + data.shipping + data.codFee
       && data.promisedDeliveryDate is string && data.promisedDeliveryDate.size() >= 10 && data.promisedDeliveryDate.size() <= 40
       && data.supplierOrderIds is list && data.supplierOrderIds.size() <= 50
       && data.tracking is map
@@ -134,7 +278,7 @@ service cloud.firestore {
         'promisedDeliveryDate', 'destinationCountry', 'shippingMethod', 'carrier',
         'trackingNumber', 'trackingUrl', 'createdAt', 'updatedAt', 'events'
       ])
-      && data.orderNumber is string && data.orderNumber.size() >= 6 && data.orderNumber.size() <= 40
+      && data.orderNumber is string && data.orderNumber.matches('^MAAT-[0-9]{8}-[A-Z0-9]{10}$')
       && data.orderId is string && data.orderId.size() >= 8 && data.orderId.size() <= 128
       && data.status in ['placed', 'sourcing', 'ordered', 'shipped', 'delivered', 'rto', 'cancelled', 'refunded', 'disputed']
       && data.paymentStatus is string && data.paymentStatus.size() <= 40
@@ -159,12 +303,12 @@ service cloud.firestore {
       && data.title is string && data.title.size() >= 2 && data.title.size() <= 200
       && data.category is string && data.category.size() >= 1 && data.category.size() <= 100
       && data.notes is string && data.notes.size() >= 4 && data.notes.size() <= 2000
-      && data.destinationCountry is string && data.destinationCountry.size() >= 2 && data.destinationCountry.size() <= 60
+      && data.destinationCountry in ['EG_CAIRO', 'EG_OTHER', 'AE', 'SA', 'INTL']
       && data.budgetEgp is number && data.budgetEgp >= 0 && data.budgetEgp <= 1000000
       && (!data.keys().hasAny(['budgetRange']) || (data.budgetRange is string && data.budgetRange.size() <= 80))
-      && data.contact is string && data.contact.size() >= 4 && data.contact.size() <= 160
-      && (!data.keys().hasAny(['referenceUrl']) || (data.referenceUrl is string && data.referenceUrl.size() <= 500))
-      && (!data.keys().hasAny(['referenceImage']) || (data.referenceImage is string && data.referenceImage.size() <= 80000))
+      && data.contact is string && data.contact.size() >= 6 && data.contact.size() <= 160
+      && (!data.keys().hasAny(['referenceUrl']) || (data.referenceUrl is string && data.referenceUrl.size() <= 500 && data.referenceUrl.matches('^https://[^\\s]{4,}$')))
+      && (!data.keys().hasAny(['referenceImage']) || (data.referenceImage is string && data.referenceImage.size() <= 80000 && data.referenceImage.matches('^data:image/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$')))
       && data.locale in ['ar', 'en']
       && data.status == 'open'
       && data.createdAt == request.time;
@@ -196,11 +340,14 @@ service cloud.firestore {
       allow list, create, update, delete: if false;
     }
 
-    // Live products readable publicly; drafts & writes admin-only
+    // Live products readable publicly; admin writes OR transactional customer stock decrement linked to a placed order
     match /products/{productId} {
       allow get: if isValidId(productId) && (existing().status == 'live' || isAdmin());
       allow list: if existing().status == 'live' || isAdmin();
-      allow create, update: if isAdmin() && isValidId(productId) && isValidProduct(incoming());
+      allow create: if isAdmin() && isValidId(productId) && isValidProduct(incoming());
+      allow update: if isValidId(productId)
+        && ((isAdmin() && isValidProduct(incoming()))
+          || (isValidCustomerStockDecrement() && isValidProduct(incoming())));
       allow delete: if isAdmin() && isValidId(productId);
     }
 
@@ -216,11 +363,11 @@ service cloud.firestore {
       }
     }
 
-    // Orders contain PII: write-once create from checkout, read own orders for signed-in customer, admin-only management
+    // Orders contain PII: transactional create with authoritative price/total & atomic stock decrement; admin updates
     match /orders/{orderId} {
       allow get: if isAdmin() || (isSignedIn() && resource.data.customerId == request.auth.uid);
       allow list: if isAdmin() || (isSignedIn() && resource.data.customerId == request.auth.uid);
-      allow create: if isValidId(orderId) && isValidOrderCreate(incoming())
+      allow create: if isValidId(orderId) && isValidOrderCreate(incoming(), orderId)
         && (!incoming().keys().hasAny(['customerId']) || incoming().customerId == null || (isSignedIn() && incoming().customerId == request.auth.uid));
       allow update: if isAdmin()
         && isValidId(orderId)
@@ -238,14 +385,15 @@ service cloud.firestore {
       }
     }
 
-    // Private tracking projection: single-doc get keyed by {orderNumber}_{phoneLast4}, zero list scraping
+    // Private tracking projection: single-doc get keyed by {orderNumber}_{trackingToken}, zero list scraping
     match /order_tracking/{lookupId} {
       allow get: if isValidId(lookupId);
       allow list: if isAdmin();
       allow create: if isValidId(lookupId)
         && isValidOrderTracking(incoming())
         && incoming().status == 'placed'
-        && existsAfter(/databases/$(database)/documents/orders/$(incoming().orderId));
+        && lookupId == incoming().orderNumber + '_' + getAfter(/databases/$(database)/documents/orders/$(incoming().orderId)).data.trackingToken
+        && getAfter(/databases/$(database)/documents/orders/$(incoming().orderId)).data.createdAt == request.time;
       allow update: if isAdmin() && isValidId(lookupId) && isValidOrderTracking(incoming());
       allow delete: if false;
     }

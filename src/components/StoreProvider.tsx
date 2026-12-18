@@ -21,6 +21,7 @@ import type {
 interface StoreContextValue {
   locale: Locale;
   currency: CurrencyCode;
+  currencyReady: boolean;
   setCurrency: (currency: CurrencyCode) => void;
   rates: Record<CurrencyCode, number>;
   rateSource: 'live_fx' | 'fallback';
@@ -59,6 +60,7 @@ export function StoreProvider({
   const settings = initialSettings ?? DEFAULT_STORE_SETTINGS;
   const [cart, setCart] = useState<CartItem[]>([]);
   const [currency, setCurrencyState] = useState<CurrencyCode>('EGP');
+  const [currencyReady, setCurrencyReady] = useState(false);
   const [rates, setRates] = useState<Record<CurrencyCode, number>>(
     CURRENCY_RATES_FROM_EGP,
   );
@@ -106,6 +108,8 @@ export function StoreProvider({
       }
     } catch {
       // Ignore storage access failures
+    } finally {
+      setCurrencyReady(true);
     }
   }, []);
 
@@ -234,6 +238,7 @@ export function StoreProvider({
       value={{
         locale,
         currency,
+        currencyReady,
         setCurrency,
         rates,
         rateSource,

@@ -103,6 +103,8 @@
     "newsletterSubmit": "Join ledger",
     "newsletterSaved": "You are recorded on the house dispatch list.",
     "newsletterError": "Please enter a valid email address.",
+    "newsletterRateLimit": "Please wait a moment before sending another signup request.",
+    "newsletterRateLimit": "Please wait {seconds}s before trying again.",
     "trust": {
       "deliveryTitle": "Exact arrival dates",
       "deliveryBody": "Delivery windows are calculated in Africa/Cairo working days before you pay.",
@@ -266,11 +268,18 @@
     "increaseQty": "Increase quantity",
     "emailOptional": "Email address (optional)",
     "governoratePlaceholder": "e.g. Cairo, Giza, Alexandria",
-    "codConfirmLabel": "I confirm Cash on Delivery payment of {amount}"
+    "codConfirmLabel": "I confirm Cash on Delivery payment of {amount}",
+    "insufficientStock": "Available stock changed while placing your order: {details}",
+    "cardRedirecting": "Preparing secure Paymob card checkout...",
+    "cardGatewayTitle": "Complete Card Payment — {orderNumber}",
+    "cardVerifySuccess": "Card payment gateway response verified.",
+    "cardVerifyFailed": "Card payment was declined or not completed. Your order remains recorded awaiting payment.",
+    "rateLimitError": "Please wait {seconds}s before submitting again."
   },
   "confirmation": {
     "title": "Order recorded",
     "orderNumberLabel": "Order number",
+    "trackingTokenLabel": "Private tracking token",
     "promisedDateLabel": "Promised arrival date",
     "amountLabel": "Total",
     "paymentStatusLabel": "Payment status",
@@ -278,20 +287,23 @@
     "continueShopping": "Return home",
     "whatsappConfirmCta": "Confirm order via WhatsApp",
     "whatsappOrderMessage": "Hello MAAT, confirming my order {orderNumber} totaling {total} with estimated arrival {date}.",
-    "notFound": "Tracking summary unavailable. Enter your order number and last 4 phone digits on the Tracking page."
+    "notFound": "Tracking summary unavailable. Enter your order number and private tracking token on the Tracking page."
   },
   "tracking": {
     "title": "Order Tracking",
-    "subtitle": "Enter your order number and the last 4 digits of your phone number to inspect live fulfilment.",
-    "placeholder": "e.g. MAAT-20261216-1042",
+    "subtitle": "Enter your order number and private tracking token from your confirmation to inspect live fulfilment.",
+    "placeholder": "e.g. MAAT-20261218-7K9M2P4X8Q",
     "phoneLast4Label": "Last 4 phone digits",
     "phoneLast4Placeholder": "1234",
+    "tokenLabel": "Private tracking token",
+    "tokenPlaceholder": "Your order tracking token",
     "search": "Check status",
     "searching": "Checking...",
-    "notFound": "No order matched this order number and phone suffix.",
+    "notFound": "No order matched this order number and tracking token.",
     "lateNotice": "Delay notice: This parcel has passed its promised arrival date ({date}). Our dispatch desk is reviewing it directly.",
     "promisedLabel": "Promised arrival",
     "destinationLabel": "Destination",
+    "paymentStatusLabel": "Payment status",
     "carrierLabel": "Carrier",
     "trackingNumberLabel": "Waybill number",
     "eventsTitle": "Courier & fulfilment events",
@@ -307,9 +319,15 @@
       "disputed": "Under review"
     },
     "payment": {
-      "pending": "Pending / Cash on delivery",
+      "pending": "Awaiting payment",
       "paid": "Paid",
-      "failed": "Failed"
+      "failed": "Payment failed",
+      "card_paid": "Paid by card (settled)",
+      "card_failed": "Card settlement failed",
+      "card_pending": "Awaiting card payment",
+      "instapay_pending": "Awaiting InstaPay transfer confirmation",
+      "wallet_pending": "Awaiting mobile wallet confirmation",
+      "cod_pending": "Due on delivery"
     }
   },
   "demand": {
@@ -336,7 +354,9 @@
     "submitting": "Saving request...",
     "successTitle": "Request recorded",
     "referenceNumberLabel": "Reference number",
-    "successBody": "Reference {id}. Our desk will reach out to your phone once availability is reviewed."
+    "successBody": "Reference {id}. Our desk will reach out to your phone once availability is reviewed.",
+    "rateLimitError": "Too many requests sent from this device. Please wait {seconds}s before trying again.",
+    "errorGeneric": "Unable to record your request right now. Please try again."
   },
   "returns": {
     "title": "Returns & Exchanges",
@@ -372,7 +392,7 @@
     "returnsTitle": "Return Policy",
     "returnsBody": "Objects may be returned within 14 calendar days of delivery in original condition. Card settlements are refunded to the original payment instrument after inspection; COD settlements are refunded via bank transfer or mobile wallet.",
     "privacyTitle": "Privacy Policy",
-    "privacyBody": "Customer name, phone, and address are stored solely to fulfil and deliver your order. We do not sell customer data or share it with marketing parties, and tracking lookups require both the order number and last 4 digits of the phone number.",
+    "privacyBody": "Customer name, phone, and address are stored solely to fulfil and deliver your order. We do not sell customer data or share it with marketing parties, and tracking lookups require both the order number and your private order tracking token.",
     "termsTitle": "Terms of Sale",
     "termsBody": "Authoritative store prices and settlements are denominated in Egyptian Pounds (EGP), with indicative display conversions available in other currencies. All sales are governed by Egyptian law.",
     "deliveryTableTitle": "Shipping & Working-Day Transit Schedule",
@@ -438,7 +458,7 @@
     "q5": "Why do prices display in EGP by default?",
     "a5": "Egyptian Pound (EGP) is MAAT's accounting currency. Other currency displays (USD, SAR, AED) are indicative conversions updated from market FX rates.",
     "q6": "How do I track my order?",
-    "a6": "Open the Tracking page and enter your MAAT order number together with the last 4 digits of the phone number used at checkout.",
+    "a6": "Open the Tracking page and enter your MAAT order number together with the private tracking token shown on your order confirmation.",
     "q7": "Are natural stone and wood pieces identical?",
     "a7": "Natural Egyptian alabaster, limestone, travertine, and olivewood carry honest mineral grain variations while matching the stated dimensions and weight.",
     "q8": "Can I request an object not listed in the collection?",

@@ -202,7 +202,7 @@ export default function BagPage() {
                     </p>
                   </div>
 
-                  <p className="text-[13px] text-[#785A32]">
+                  <p className="text-[13px] text-[#785A32]" suppressHydrationWarning>
                     {t('arrivesBy', {
                       date: formatArrivalDate(arrival, locale),
                     })}
@@ -290,7 +290,7 @@ export default function BagPage() {
                 {formatMoney(shippingEgp, currency, locale, rates)}
               </span>
             </div>
-            <p className="text-[13px] text-[#785A32]">
+            <p className="text-[13px] text-[#785A32]" suppressHydrationWarning>
               {t('estimatedArrival', {
                 date: formatArrivalDate(bagEstimatedArrival, locale),
               })}

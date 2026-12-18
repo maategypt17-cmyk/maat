@@ -85,8 +85,11 @@ export default async function LocaleLayout({
   };
 
   return (
-    <html lang={locale} dir={dir}>
-      <body className="min-h-screen flex flex-col bg-[#F6F2EA] text-[#171614] selection:bg-[#785A32]/15">
+    <html lang={locale} dir={dir} suppressHydrationWarning>
+      <body
+        className="min-h-screen flex flex-col bg-[#F6F2EA] text-[#171614] selection:bg-[#785A32]/15"
+        suppressHydrationWarning
+      >
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(orgJsonLd) }}

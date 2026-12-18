@@ -8,8 +8,9 @@ import { Link, usePathname } from '@/i18n/routing';
 import { useStore } from './StoreProvider';
 import { InstallButton } from './InstallButton';
 import { MaatMark } from './MaatMark';
+import { Money } from './Money';
 import { listLiveProducts } from '@/lib/store-service';
-import { SUPPORTED_CURRENCIES, formatMoney, formatNumber } from '@/lib/currency';
+import { SUPPORTED_CURRENCIES, formatNumber } from '@/lib/currency';
 import type { CurrencyCode, Locale, Product } from '@/types/maat';
 
 function LocaleSwitchLinkInner({
@@ -67,7 +68,7 @@ function LocaleSwitchLink(props: {
 
 export function SiteHeader({ locale }: { locale: Locale }) {
   const t = useTranslations('nav');
-  const { currency, setCurrency, rates, bagCount } = useStore();
+  const { currency, setCurrency, bagCount } = useStore();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -215,6 +216,7 @@ export function SiteHeader({ locale }: { locale: Locale }) {
 
             <Link
               href="/bag"
+              suppressHydrationWarning
               className="min-h-[44px] px-1 inline-flex items-center text-[#171614] hover:text-[#785A32] maat-transition whitespace-nowrap shrink-0 tabular-nums focus-visible:outline-2 focus-visible:outline-[#785A32]"
             >
               {t('bag')} ({formatNumber(bagCount, locale)})
@@ -282,7 +284,7 @@ export function SiteHeader({ locale }: { locale: Locale }) {
                         {item.title[locale]}
                       </p>
                       <p className="text-[#5A554C] tabular-nums">
-                        {formatMoney(item.priceEgp, currency, locale, rates)}
+                        <Money amountEgp={item.priceEgp} />
                       </p>
                     </Link>
                   ))}

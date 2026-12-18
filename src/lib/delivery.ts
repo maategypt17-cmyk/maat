@@ -129,26 +129,67 @@ export function calculatePromisedDeliveryDate(
   return addCairoWorkingDays(now, maxDays);
 }
 
+const ARABIC_WEEKDAYS = [
+  'الأحد',
+  'الاثنين',
+  'الثلاثاء',
+  'الأربعاء',
+  'الخميس',
+  'الجمعة',
+  'السبت',
+];
+const ARABIC_MONTHS = [
+  'يناير',
+  'فبراير',
+  'مارس',
+  'أبريل',
+  'مايو',
+  'يونيو',
+  'يوليو',
+  'أغسطس',
+  'سبتمبر',
+  'أكتوبر',
+  'نوفمبر',
+  'ديسمبر',
+];
+const ENGLISH_WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const ENGLISH_MONTHS = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
 export function formatArrivalDate(date: Date, locale: Locale): string {
-  const intlLocale = locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-EG';
-  return new Intl.DateTimeFormat(intlLocale, {
-    timeZone: 'Africa/Cairo',
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-  }).format(date);
+  const parts = getCairoDateParts(date);
+  if (locale === 'ar') {
+    const weekday = ARABIC_WEEKDAYS[parts.weekday] ?? '';
+    const month = ARABIC_MONTHS[parts.month - 1] ?? '';
+    return `${weekday}، ${parts.day} ${month}`;
+  }
+  const weekday = ENGLISH_WEEKDAYS[parts.weekday] ?? '';
+  const month = ENGLISH_MONTHS[parts.month - 1] ?? '';
+  return `${weekday}, ${month} ${parts.day}`;
 }
 
 export function formatFullDate(isoOrDate: string | Date, locale: Locale): string {
   const d = typeof isoOrDate === 'string' ? new Date(isoOrDate) : isoOrDate;
   if (Number.isNaN(d.getTime())) return '';
-  const intlLocale = locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-EG';
-  return new Intl.DateTimeFormat(intlLocale, {
-    timeZone: 'Africa/Cairo',
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  }).format(d);
+  const parts = getCairoDateParts(d);
+  if (locale === 'ar') {
+    const month = ARABIC_MONTHS[parts.month - 1] ?? '';
+    return `${parts.day} ${month} ${parts.year}`;
+  }
+  const month = ENGLISH_MONTHS[parts.month - 1] ?? '';
+  return `${month} ${parts.day}, ${parts.year}`;
 }
 
 export function calculateShippingEgp(

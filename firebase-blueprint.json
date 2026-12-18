@@ -98,6 +98,8 @@
         "weightGrams": { "type": "number" },
         "seo": { "type": "object" },
         "offerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "seedSource": { "type": "string", "maxLength": 80 },
+        "lastOrderId": { "type": "string", "maxLength": 128 },
         "status": { "type": "string", "enum": ["draft", "live", "archived"] }
       },
       "required": ["slug", "title", "description", "priceEgp", "images", "variants", "deliveryMinDays", "deliveryMaxDays", "offerId", "status"]
@@ -107,10 +109,13 @@
       "description": "Customer order created idempotently with promised delivery date and cost snapshot.",
       "type": "object",
       "properties": {
-        "orderNumber": { "type": "string", "maxLength": 40 },
+        "orderNumber": { "type": "string", "maxLength": 40, "pattern": "^MAAT-[0-9]{8}-[A-Z0-9]{10,24}$" },
+        "trackingToken": { "type": "string", "maxLength": 64, "pattern": "^[A-Z0-9_\\-]+$" },
         "createdAt": { "type": "string", "format": "date-time" },
         "locale": { "type": "string", "enum": ["ar", "en"] },
         "currency": { "type": "string", "enum": ["EGP"] },
+        "destinationCountry": { "type": "string", "enum": ["EG_CAIRO", "EG_OTHER", "AE", "SA", "INTL"] },
+        "shippingMethod": { "type": "string", "enum": ["standard", "express"] },
         "items": { "type": "array" },
         "subtotal": { "type": "number" },
         "shipping": { "type": "number" },
@@ -126,7 +131,30 @@
         "tracking": { "type": "object" },
         "costSnapshot": { "type": "object" }
       },
-      "required": ["orderNumber", "createdAt", "locale", "currency", "items", "subtotal", "shipping", "codFee", "total", "paymentMethod", "paymentStatus", "customer", "promisedDeliveryDate", "status", "idempotencyKey", "supplierOrderIds", "tracking", "costSnapshot"]
+      "required": ["orderNumber", "trackingToken", "createdAt", "locale", "currency", "destinationCountry", "shippingMethod", "items", "subtotal", "shipping", "codFee", "total", "paymentMethod", "paymentStatus", "customer", "promisedDeliveryDate", "status", "idempotencyKey", "supplierOrderIds", "tracking", "costSnapshot"]
+    },
+    "OrderTracking": {
+      "title": "OrderTracking",
+      "description": "Private tracking projection keyed by {orderNumber}_{trackingToken} without customer PII.",
+      "type": "object",
+      "properties": {
+        "orderNumber": { "type": "string", "maxLength": 40 },
+        "orderId": { "type": "string", "maxLength": 128 },
+        "trackingToken": { "type": "string", "maxLength": 64, "pattern": "^[A-Z0-9_\\-]+$" },
+        "status": { "type": "string", "enum": ["placed", "sourcing", "ordered", "shipped", "delivered", "rto", "cancelled", "refunded", "disputed"] },
+        "paymentStatus": { "type": "string", "maxLength": 40 },
+        "paymentMethod": { "type": "string", "enum": ["cod", "card", "instapay", "wallet"] },
+        "promisedDeliveryDate": { "type": "string", "format": "date-time" },
+        "destinationCountry": { "type": "string", "maxLength": 60 },
+        "shippingMethod": { "type": "string", "enum": ["standard", "express"] },
+        "carrier": { "type": "string", "maxLength": 80 },
+        "trackingNumber": { "type": "string", "maxLength": 128 },
+        "trackingUrl": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "events": { "type": "array" }
+      },
+      "required": ["orderNumber", "orderId", "trackingToken", "status", "paymentStatus", "paymentMethod", "promisedDeliveryDate", "destinationCountry", "carrier", "trackingNumber", "trackingUrl", "createdAt", "updatedAt", "events"]
     },
     "OrderEvent": {
       "title": "OrderEvent",
@@ -278,6 +306,14 @@
     "/orders/{orderId}/events/{eventId}": {
       "schema": { "$ref": "#/entities/OrderEvent" },
       "description": "Order lifecycle events subcollection."
+    },
+    "/order_tracking/{lookupId}": {
+      "schema": { "$ref": "#/entities/OrderTrackingProjection" },
+      "description": "Token-keyed tracking projections readable directly by {orderNumber}_{trackingToken}."
+    },
+    "/order_tracking/{lookupId}": {
+      "schema": { "$ref": "#/entities/OrderTracking" },
+      "description": "Single-doc order tracking projection keyed by {orderNumber}_{trackingToken}."
     },
     "/demands/{demandId}": {
       "schema": { "$ref": "#/entities/Demand" },

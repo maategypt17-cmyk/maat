@@ -9,6 +9,7 @@ import {
   limit,
   orderBy,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   where,
@@ -16,14 +17,15 @@ import {
 } from 'firebase/firestore';
 import { db } from './firebase';
 import { handleFirestoreError, OperationType } from './firestoreErrors';
-import {
-  calculateCodFeeEgp,
-  calculateEffectiveShippingEgp,
-  calculatePromisedDeliveryDate,
-} from './delivery';
+import { calculatePromisedDeliveryDate } from './delivery';
 import { DEFAULT_DAILY_CAP_USD } from './buying-agent';
 import { DEFAULT_STORE_SETTINGS } from './store-settings';
-import { mergeWithFirstEdition, resolveFirstEditionBySlug } from './first-edition';
+import { mergeWithFirstEdition } from './first-edition';
+import {
+  CheckoutIntegrityError,
+  computeAuthoritativeOrderAmounts,
+  InsufficientStockError,
+} from './order-integrity';
 import type {
   AgentSpend,
   CartItem,
@@ -37,6 +39,7 @@ import type {
   OrderStatus,
   OrderTrackingProjection,
   Product,
+  ProductVariant,
   PurchaseOutcome,
   RankedDemandGroup,
   RuleChange,
@@ -108,6 +111,8 @@ function mapProductDoc(id: string, data: Record<string, unknown>): Product {
       typeof data.weightGrams === 'number' ? data.weightGrams : undefined,
     seo: data.seo as Product['seo'],
     offerId: String(data.offerId ?? ''),
+    seedSource: data.seedSource ? String(data.seedSource) : undefined,
+    lastOrderId: data.lastOrderId ? String(data.lastOrderId) : undefined,
     featuredRank:
       typeof data.featuredRank === 'number' ? data.featuredRank : undefined,
     status: (data.status as Product['status']) ?? 'draft',
@@ -129,8 +134,8 @@ export async function listLiveProducts(): Promise<Product[]> {
     );
     return mergeWithFirstEdition(items);
   } catch (error) {
-    console.warn('Firestore live product query fell back to First Edition:', error);
-    return mergeWithFirstEdition([]);
+    console.warn('Firestore live product query failed:', error);
+    return [];
   }
 }
 
@@ -145,37 +150,42 @@ export async function getLiveProductBySlug(
       limit(1),
     );
     const snap = await getDocs(q);
-    if (snap.empty) return resolveFirstEditionBySlug(slug);
+    if (snap.empty) return null;
     const d = snap.docs[0];
     const mapped = mapProductDoc(d.id, d.data() as Record<string, unknown>);
-    const curated = resolveFirstEditionBySlug(slug);
-    if (!curated) return mapped;
-    return {
-      ...curated,
-      ...mapped,
-      room: mapped.room?.ar ? mapped.room : curated.room,
-      materialGroup: mapped.materialGroup || curated.materialGroup,
-      material:
-        mapped.material?.ar || mapped.material?.en
-          ? mapped.material
-          : curated.material,
-      dimensions:
-        mapped.dimensions?.ar || mapped.dimensions?.en
-          ? mapped.dimensions
-          : curated.dimensions,
-    };
+    const [enriched] = mergeWithFirstEdition([mapped]);
+    return enriched ?? mapped;
   } catch (error) {
-    console.warn('Firestore product lookup fell back to First Edition:', error);
-    return resolveFirstEditionBySlug(slug);
+    console.warn('Firestore product lookup failed:', error);
+    return null;
   }
+}
+
+const ORDER_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+function generateCryptoToken(length: number): string {
+  const bytes = new Uint8Array(length);
+  if (typeof globalThis !== 'undefined' && globalThis.crypto?.getRandomValues) {
+    globalThis.crypto.getRandomValues(bytes);
+  } else {
+    throw new Error('Secure random generator unavailable');
+  }
+  let out = '';
+  for (let i = 0; i < length; i += 1) {
+    out += ORDER_ALPHABET[bytes[i] % ORDER_ALPHABET.length];
+  }
+  return out;
 }
 
 export function generateOrderNumber(now: Date = new Date()): string {
   const y = now.getUTCFullYear();
   const m = String(now.getUTCMonth() + 1).padStart(2, '0');
   const d = String(now.getUTCDate()).padStart(2, '0');
-  const rand = Math.floor(1000 + Math.random() * 9000);
-  return `MAAT-${y}${m}${d}-${rand}`;
+  return `MAAT-${y}${m}${d}-${generateCryptoToken(10)}`;
+}
+
+export function generateTrackingToken(): string {
+  return generateCryptoToken(24);
 }
 
 export interface PlaceOrderInput {
@@ -197,6 +207,7 @@ export interface PlaceOrderResult {
   orderId: string;
   orderNumber: string;
   phoneLast4: string;
+  trackingToken: string;
   promisedDeliveryDate: string;
   totalEgp: number;
   paymentStatus: string;
@@ -209,38 +220,11 @@ export async function createOrderAtomic(
     .replace(/[^a-zA-Z0-9_-]/g, '')
     .slice(0, 120);
   const orderNumber = generateOrderNumber();
+  const trackingToken = generateTrackingToken();
   const nowIso = new Date().toISOString();
   const shippingMethod: ShippingMethod = input.shippingMethod ?? 'standard';
   const phoneLast4 = extractPhoneLast4(input.customer.phone);
-  const trackingLookupId = `${orderNumber}_${phoneLast4}`;
-
-  const subtotal = input.items.reduce(
-    (sum, item) => sum + item.unitPrice * item.qty,
-    0,
-  );
-  const shipping = calculateEffectiveShippingEgp(
-    input.destinationCountry,
-    shippingMethod,
-    subtotal,
-    input.freeShippingThresholdEgp ?? DEFAULT_STORE_SETTINGS.freeShippingThresholdEgp,
-  );
-  const codFee = calculateCodFeeEgp(
-    input.destinationCountry,
-    input.paymentMethod,
-    input.codFeeOverride,
-  );
-  const total = subtotal + shipping + codFee;
-
-  const maxMinDays = Math.max(...input.items.map((i) => i.deliveryMinDays), 1);
-  const maxMaxDays = Math.max(...input.items.map((i) => i.deliveryMaxDays), 1);
-  const promisedDate = calculatePromisedDeliveryDate(
-    maxMinDays,
-    maxMaxDays,
-    input.destinationCountry,
-    new Date(),
-    shippingMethod,
-  );
-  const promisedDeliveryDate = promisedDate.toISOString();
+  const trackingLookupId = `${orderNumber}_${trackingToken}`;
 
   const customerPayload: Record<string, string> = {
     name: input.customer.name.trim(),
@@ -256,47 +240,6 @@ export async function createOrderAtomic(
     customerPayload.deliveryNotes = input.customer.deliveryNotes.trim();
   }
 
-  const orderDocPayload = {
-    orderNumber,
-    createdAt: serverTimestamp(),
-    locale: input.locale,
-    currency: 'EGP',
-    displayCurrency: input.displayCurrency,
-    displayTotal: input.displayTotal,
-    destinationCountry: input.destinationCountry,
-    shippingMethod,
-    phoneLast4,
-    customerId: input.customerId ?? null,
-    items: input.items.map((item) => ({
-      productId: item.productId,
-      variantId: item.variantId,
-      qty: item.qty,
-      unitPrice: item.unitPrice,
-    })),
-    subtotal,
-    shipping,
-    codFee,
-    total,
-    paymentMethod: input.paymentMethod,
-    paymentStatus: 'pending',
-    customer: customerPayload,
-    promisedDeliveryDate,
-    status: 'placed',
-    idempotencyKey: input.idempotencyKey,
-    supplierOrderIds: [],
-    tracking: {
-      carrier: input.destinationCountry.startsWith('EG') ? 'Bosta' : 'Courier',
-      number: '',
-      url: '',
-    },
-    costSnapshot: {
-      unitCostUsd: 0,
-      shipCostUsd: 0,
-      gatewayFeeEgp: input.paymentMethod === 'card' ? Math.round(total * 0.025) : 0,
-      codFeeEgp: codFee,
-    },
-  };
-
   const initialEvent = {
     at: nowIso,
     from: 'none',
@@ -308,39 +251,216 @@ export async function createOrderAtomic(
         : 'Order recorded with delivery specifications.',
   };
 
-  const trackingPayload: OrderTrackingProjection = {
-    orderNumber,
-    orderId,
-    status: 'placed',
-    paymentStatus: 'pending',
-    paymentMethod: input.paymentMethod,
-    promisedDeliveryDate,
-    destinationCountry: input.destinationCountry,
-    shippingMethod,
-    carrier: orderDocPayload.tracking.carrier,
-    trackingNumber: '',
-    trackingUrl: '',
-    createdAt: nowIso,
-    updatedAt: nowIso,
-    events: [initialEvent],
-  };
-
   try {
-    const batch = writeBatch(db);
-    batch.set(doc(db, 'orders', orderId), orderDocPayload);
-    batch.set(doc(db, 'orders', orderId, 'events', 'placed'), initialEvent);
-    batch.set(doc(db, 'order_tracking', trackingLookupId), trackingPayload);
-    await batch.commit();
-    return {
-      orderId,
-      orderNumber,
-      phoneLast4,
-      promisedDeliveryDate,
-      totalEgp: total,
-      paymentStatus: 'pending',
-    };
+    const result = await runTransaction(db, async (tx) => {
+      const settingsSnap = await tx.get(doc(db, 'settings', 'store'));
+      const storeSettings: Partial<StoreSettings> = settingsSnap.exists()
+        ? (settingsSnap.data() as Partial<StoreSettings>)
+        : {
+            freeShippingThresholdEgp:
+              input.freeShippingThresholdEgp ??
+              DEFAULT_STORE_SETTINGS.freeShippingThresholdEgp,
+            codFeeEgp:
+              input.codFeeOverride ?? DEFAULT_STORE_SETTINGS.codFeeEgp,
+          };
+
+      const uniqueProductIds = Array.from(
+        new Set(input.items.map((item) => item.productId)),
+      );
+      const productsById = new Map<string, Product>();
+      for (const pid of uniqueProductIds) {
+        const pSnap = await tx.get(doc(db, 'products', pid));
+        if (pSnap.exists()) {
+          productsById.set(
+            pid,
+            mapProductDoc(pSnap.id, pSnap.data() as Record<string, unknown>),
+          );
+        }
+      }
+
+      let deliveryMinDaysMax = 2;
+      let deliveryMaxDaysMax = 5;
+      for (const item of input.items) {
+        const prod = productsById.get(item.productId);
+        if (prod) {
+          deliveryMinDaysMax = Math.max(deliveryMinDaysMax, prod.deliveryMinDays);
+          deliveryMaxDaysMax = Math.max(deliveryMaxDaysMax, prod.deliveryMaxDays);
+        }
+      }
+
+      const computed = computeAuthoritativeOrderAmounts({
+        items: input.items.map((i) => ({
+          productId: i.productId,
+          variantId: i.variantId,
+          qty: i.qty,
+          unitPriceEgp: i.unitPrice,
+        })),
+        destinationCountry: input.destinationCountry,
+        shippingMethod,
+        paymentMethod: input.paymentMethod,
+        freeShippingThresholdEgp: storeSettings.freeShippingThresholdEgp ?? 3500,
+        codFeeOverrideEgp: storeSettings.codFeeEgp ?? 35,
+      });
+
+      const requestedByProductVariant = new Map<string, number>();
+      for (const item of input.items) {
+        const key = `${item.productId}::${item.variantId}`;
+        requestedByProductVariant.set(
+          key,
+          (requestedByProductVariant.get(key) ?? 0) + item.qty,
+        );
+      }
+
+      const updatedVariantsByProductId = new Map<string, ProductVariant[]>();
+      for (const pid of uniqueProductIds) {
+        const prod = productsById.get(pid);
+        if (!prod) {
+          throw new CheckoutIntegrityError('product_unavailable', `Product ${pid} not found`);
+        }
+        const updatedVariants = prod.variants.map((v) => {
+          const key = `${pid}::${v.id}`;
+          const req = requestedByProductVariant.get(key);
+          if (req === undefined) return v;
+          if (v.stock < req) {
+            throw new InsufficientStockError({
+              productId: pid,
+              variantId: v.id,
+              available: v.stock,
+              requested: req,
+            });
+          }
+          return { ...v, stock: v.stock - req };
+        });
+        updatedVariantsByProductId.set(pid, updatedVariants);
+      }
+
+      const promisedDate = calculatePromisedDeliveryDate(
+        deliveryMinDaysMax,
+        deliveryMaxDaysMax,
+        input.destinationCountry,
+        new Date(),
+        shippingMethod,
+      );
+      const promisedDeliveryDate = promisedDate.toISOString();
+
+      const orderDocPayload = {
+        orderNumber,
+        trackingToken,
+        createdAt: serverTimestamp(),
+        locale: input.locale,
+        currency: 'EGP',
+        displayCurrency: input.displayCurrency,
+        displayTotal: input.displayTotal,
+        destinationCountry: input.destinationCountry,
+        shippingMethod,
+        phoneLast4,
+        customerId: input.customerId ?? null,
+        items: input.items.map((i) => ({
+          productId: i.productId,
+          variantId: i.variantId,
+          qty: i.qty,
+          unitPrice: i.unitPrice,
+        })),
+        subtotal: computed.subtotal,
+        shipping: computed.shipping,
+        codFee: computed.codFee,
+        total: computed.total,
+        paymentMethod: input.paymentMethod,
+        paymentStatus: 'pending',
+        customer: customerPayload,
+        promisedDeliveryDate,
+        status: 'placed',
+        idempotencyKey: input.idempotencyKey,
+        supplierOrderIds: [],
+        tracking: {
+          carrier: input.destinationCountry.startsWith('EG') ? 'Bosta' : 'Courier',
+          number: '',
+          url: '',
+        },
+        costSnapshot: {
+          unitCostUsd: 0,
+          shipCostUsd: 0,
+          gatewayFeeEgp:
+            input.paymentMethod === 'card'
+              ? Math.round(computed.total * 0.025)
+              : 0,
+          codFeeEgp: computed.codFee,
+        },
+      };
+
+      const trackingPayload: OrderTrackingProjection = {
+        orderNumber,
+        orderId,
+        trackingToken,
+        status: 'placed',
+        paymentStatus: 'pending',
+        paymentMethod: input.paymentMethod,
+        promisedDeliveryDate,
+        destinationCountry: input.destinationCountry,
+        shippingMethod,
+        carrier: orderDocPayload.tracking.carrier,
+        trackingNumber: '',
+        trackingUrl: '',
+        createdAt: nowIso,
+        updatedAt: nowIso,
+        events: [initialEvent],
+      };
+
+      for (const [pid, updatedVariants] of updatedVariantsByProductId) {
+        tx.update(doc(db, 'products', pid), {
+          variants: updatedVariants,
+          updatedAt: nowIso,
+          lastOrderId: orderId,
+        });
+      }
+
+      tx.set(doc(db, 'orders', orderId), orderDocPayload);
+      tx.set(doc(db, 'orders', orderId, 'events', 'placed'), initialEvent);
+      tx.set(doc(db, 'order_tracking', trackingLookupId), trackingPayload);
+
+      return {
+        orderId,
+        orderNumber,
+        phoneLast4,
+        trackingToken,
+        promisedDeliveryDate,
+        totalEgp: computed.total,
+        paymentStatus: 'pending',
+      };
+    });
+
+    return result;
   } catch (error) {
+    if (
+      error instanceof InsufficientStockError ||
+      error instanceof CheckoutIntegrityError
+    ) {
+      throw error;
+    }
     handleFirestoreError(error, OperationType.WRITE, `orders/${orderId}`);
+  }
+}
+
+export async function getOrderTrackingByToken(
+  orderNumber: string,
+  trackingToken: string,
+): Promise<OrderTrackingProjection | null> {
+  const cleanOrder = orderNumber.trim().toUpperCase();
+  const cleanToken = trackingToken.trim().toUpperCase();
+  if (
+    !cleanOrder ||
+    !/^[A-Z0-9_-]{6,40}$/.test(cleanOrder) ||
+    !/^[A-Z0-9_-]{16,64}$/.test(cleanToken)
+  ) {
+    return null;
+  }
+  const lookupId = `${cleanOrder}_${cleanToken}`;
+  try {
+    const snap = await getDoc(doc(db, 'order_tracking', lookupId));
+    if (!snap.exists()) return null;
+    return snap.data() as OrderTrackingProjection;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, `order_tracking/${lookupId}`);
   }
 }
 
@@ -348,22 +468,62 @@ export async function getOrderTrackingByNumberAndPhone(
   orderNumber: string,
   phoneLast4: string,
 ): Promise<OrderTrackingProjection | null> {
-  const cleanOrder = orderNumber.trim().toUpperCase();
-  const cleanLast4 = phoneLast4.replace(/\D/g, '').slice(-4);
-  if (
-    !cleanOrder ||
-    !/^[a-zA-Z0-9_-]{4,60}$/.test(cleanOrder) ||
-    !/^\d{4}$/.test(cleanLast4)
-  ) {
-    return null;
+  return getOrderTrackingByToken(orderNumber, phoneLast4);
+}
+
+export class RateLimitExceededError extends Error {
+  retryAfterSeconds: number;
+
+  constructor(retryAfterSeconds: number) {
+    super(`Rate limit exceeded. Retry in ${retryAfterSeconds}s.`);
+    this.name = 'RateLimitExceededError';
+    this.retryAfterSeconds = retryAfterSeconds;
   }
-  const lookupId = `${cleanOrder}_${cleanLast4}`;
-  try {
-    const snap = await getDoc(doc(db, 'order_tracking', lookupId));
-    if (!snap.exists()) return null;
-    return snap.data() as OrderTrackingProjection;
-  } catch (error) {
-    handleFirestoreError(error, OperationType.GET, `order_tracking/${lookupId}`);
+}
+
+const CLIENT_RATE_STORAGE_PREFIX = 'maat_rl_';
+
+async function enforceClientRateLimit(
+  action: 'demands' | 'newsletter',
+): Promise<void> {
+  if (typeof window !== 'undefined') {
+    try {
+      const last = Number(
+        window.sessionStorage.getItem(`${CLIENT_RATE_STORAGE_PREFIX}${action}`) ?? 0,
+      );
+      const elapsedSec = Math.floor((Date.now() - last) / 1000);
+      if (last > 0 && elapsedSec < 12) {
+        throw new RateLimitExceededError(Math.max(1, 12 - elapsedSec));
+      }
+    } catch (err) {
+      if (err instanceof RateLimitExceededError) throw err;
+    }
+  }
+
+  const res = await fetch('/api/rate-limit', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action }),
+  });
+  if (res.status === 429) {
+    const body = (await res.json().catch(() => ({}))) as {
+      retryAfterSeconds?: number;
+    };
+    throw new RateLimitExceededError(body.retryAfterSeconds ?? 60);
+  }
+  if (!res.ok) {
+    throw new Error('Unable to verify request rate limit');
+  }
+
+  if (typeof window !== 'undefined') {
+    try {
+      window.sessionStorage.setItem(
+        `${CLIENT_RATE_STORAGE_PREFIX}${action}`,
+        String(Date.now()),
+      );
+    } catch {
+      // Ignore storage failures
+    }
   }
 }
 
@@ -384,7 +544,9 @@ export interface SubmitDemandInput {
 export async function submitDemandRequest(
   input: SubmitDemandInput,
 ): Promise<string> {
-  const demandId = `DEM-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
+  await enforceClientRateLimit('demands');
+
+  const demandId = `DEM-${Date.now()}-${generateCryptoToken(6)}`;
   const normalizedKey = normalizeDemandKey(input.title, input.category);
   const payload: Record<string, unknown> = {
     title: input.title.trim(),
@@ -497,6 +659,9 @@ export async function adminSaveProduct(
   if (product.seo) {
     payload.seo = product.seo;
   }
+  if (product.seedSource?.trim()) {
+    payload.seedSource = product.seedSource.trim();
+  }
 
   try {
     await setDoc(doc(db, 'products', id), payload, { merge: false });
@@ -534,6 +699,10 @@ export async function adminListOrders(): Promise<Order[]> {
       return {
         id: d.id,
         orderNumber: String(data.orderNumber ?? d.id),
+        trackingToken:
+          typeof data.trackingToken === 'string'
+            ? data.trackingToken
+            : undefined,
         createdAt: serializeTimestamp(data.createdAt),
         locale: (data.locale as Locale) ?? 'ar',
         currency: 'EGP',
@@ -613,7 +782,9 @@ export async function adminUpdateOrderStatus(params: {
 
   const phoneLast4 =
     order.phoneLast4 || extractPhoneLast4(order.customer.phone || '');
-  const trackingLookupId = `${order.orderNumber}_${phoneLast4}`;
+  const trackingLookupId = order.trackingToken
+    ? `${order.orderNumber}_${order.trackingToken}`
+    : `${order.orderNumber}_${phoneLast4}`;
 
   try {
     const trackingRef = doc(db, 'order_tracking', trackingLookupId);
@@ -637,6 +808,7 @@ export async function adminUpdateOrderStatus(params: {
     const updatedTracking: OrderTrackingProjection = {
       orderNumber: order.orderNumber,
       orderId: order.id,
+      ...(order.trackingToken ? { trackingToken: order.trackingToken } : {}),
       status: newStatus,
       paymentStatus,
       paymentMethod: order.paymentMethod,
@@ -1070,6 +1242,10 @@ export async function listCustomerOrders(uid: string): Promise<Order[]> {
       return {
         id: d.id,
         orderNumber: String(data.orderNumber ?? d.id),
+        trackingToken:
+          typeof data.trackingToken === 'string'
+            ? data.trackingToken
+            : undefined,
         createdAt: serializeTimestamp(data.createdAt),
         locale: (data.locale as Locale) ?? 'ar',
         currency: 'EGP',
@@ -1125,7 +1301,8 @@ export async function submitNewsletterSubscription(
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
     throw new Error('Invalid email address');
   }
-  const id = `sub-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
+  await enforceClientRateLimit('newsletter');
+  const id = `sub-${Date.now()}-${generateCryptoToken(6)}`;
   try {
     await setDoc(doc(db, 'newsletter', id), {
       email: cleanEmail,

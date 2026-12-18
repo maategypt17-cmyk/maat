@@ -128,6 +128,7 @@ export default function TrackingPage() {
             <div
               role="status"
               className="border border-[#785A32] p-4 text-[14px] text-[#785A32]"
+              suppressHydrationWarning
             >
               {t('lateNotice', {
                 date: formatArrivalDate(
@@ -141,7 +142,7 @@ export default function TrackingPage() {
           <dl className="divide-y divide-[rgba(23,22,20,0.14)] text-[14px]">
             <div className="py-3 flex justify-between gap-4">
               <dt className="text-[#5A554C]">{t('promisedLabel')}</dt>
-              <dd className="text-[#785A32]">
+              <dd className="text-[#785A32]" suppressHydrationWarning>
                 {formatArrivalDate(
                   new Date(record.promisedDeliveryDate),
                   locale,

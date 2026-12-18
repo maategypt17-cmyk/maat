@@ -56,26 +56,25 @@ export function formatMoney(
   rates: Record<CurrencyCode, number> = CURRENCY_RATES_FROM_EGP,
 ): string {
   const value = convertFromEgp(amountEgp, currency, rates);
-  const intlLocale = locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-EG';
-  return new Intl.NumberFormat(intlLocale, {
-    style: 'currency',
-    currency,
+  const formatted = value.toLocaleString('en-US', {
     maximumFractionDigits: currency === 'EGP' ? 0 : 2,
     minimumFractionDigits: currency === 'EGP' ? 0 : 2,
-  }).format(value);
+  });
+  if (locale === 'ar') {
+    const symbol = currency === 'EGP' ? 'ج.م' : currency;
+    return `${formatted} ${symbol}`;
+  }
+  return `${currency} ${formatted}`;
 }
 
 export function formatUsd(amountUsd: number, locale: Locale): string {
-  const intlLocale = locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-US';
-  return new Intl.NumberFormat(intlLocale, {
-    style: 'currency',
-    currency: 'USD',
+  const formatted = amountUsd.toLocaleString('en-US', {
     maximumFractionDigits: 2,
     minimumFractionDigits: 2,
-  }).format(amountUsd);
+  });
+  return `$${formatted}`;
 }
 
 export function formatNumber(value: number, locale: Locale): string {
-  const intlLocale = locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-EG';
-  return new Intl.NumberFormat(intlLocale).format(value);
+  return value.toLocaleString('en-US');
 }
