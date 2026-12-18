@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { CollectionClient } from '@/components/CollectionClient';
 import { listServerLiveProducts } from '@/lib/server-catalog';
+import { SIX_DEPARTMENTS_CATALOG } from '@/lib/departments-catalog';
 import { buildLocaleMetadata, getSiteUrl } from '@/lib/seo';
 import type { Locale } from '@/types/maat';
 
@@ -17,12 +18,12 @@ export async function generateMetadata({
   return buildLocaleMetadata({
     locale: validLocale,
     path: '/collection',
-    titleAr: 'المجموعة | ماعت — قطع مختارة بموعد وصول محدد',
-    titleEn: 'Collection | MAAT — Curated Objects',
+    titleAr: 'المجموعة والأقسام | ماعت — أزياء وجمال المرأة',
+    titleEn: 'Collection | MAAT — Women\'s Fashion & Beauty',
     descAr:
-      'قطع مختارة تُنشر بعد التحقق من خامتها وموعد وصولها إلى وجهتك.',
+      'تصفحي الأقسام الستة: عبايات، لانجيري، عناية بالبشرة، مكياج، إكسسوارات وشنط مع تفاصيل الخامة والمقاس وموعد الوصول.',
     descEn:
-      'Selected objects published once their material and arrival window to your destination are verified.',
+      'Browse six curated departments: abayas, lingerie, skincare, makeup, accessories, and bags.',
   });
 }
 
@@ -55,19 +56,16 @@ export default async function CollectionPage({
     ],
   };
 
-  const itemListJsonLd =
-    products.length > 0
-      ? {
-          '@context': 'https://schema.org',
-          '@type': 'ItemList',
-          itemListElement: products.map((p, index) => ({
-            '@type': 'ListItem',
-            position: index + 1,
-            url: `${siteUrl}/${validLocale}/collection/${encodeURIComponent(p.slug)}`,
-            name: p.title[validLocale],
-          })),
-        }
-      : null;
+  const itemListJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    itemListElement: SIX_DEPARTMENTS_CATALOG.map((p, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      url: `${siteUrl}/${validLocale}/collection/${encodeURIComponent(p.slug)}`,
+      name: p.title[validLocale],
+    })),
+  };
 
   return (
     <>

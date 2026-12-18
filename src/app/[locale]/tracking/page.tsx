@@ -60,29 +60,29 @@ export default function TrackingPage() {
     : false;
 
   return (
-    <div className="mx-auto max-w-[760px] px-4 sm:px-8 py-10 sm:py-16 space-y-10">
-      <div className="border-b border-[rgba(23,22,20,0.14)] pb-6 space-y-2">
-        <h1 className="font-display text-[32px] font-normal text-[#171614]">
+    <div className="mx-auto max-w-[780px] px-4 sm:px-8 py-14 sm:py-24 space-y-12">
+      <div className="border-b border-line pb-8 space-y-3">
+        <h1 className="font-display text-[34px] sm:text-[46px] font-normal text-green leading-[1.15]">
           {t('title')}
         </h1>
-        <p className="text-[14px] text-[#5A554C]">{t('subtitle')}</p>
+        <p className="text-[16px] text-muted max-w-[60ch]">{t('subtitle')}</p>
       </div>
 
-      <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
-        <label className="sm:col-span-6 block space-y-1.5 text-[12px]">
-          <span className="text-[#5A554C]">{t('placeholder')}</span>
+      <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-12 gap-6 items-end">
+        <label className="sm:col-span-6 block space-y-1.5 text-[14px]">
+          <span className="text-muted">{t('placeholder')}</span>
           <input
             type="text"
             required
             value={queryNumber}
             onChange={(e) => setQueryNumber(e.target.value)}
             placeholder={t('placeholder')}
-            className="w-full h-12 px-4 bg-transparent border border-[rgba(23,22,20,0.22)] text-[15px] text-[#171614] tabular-nums"
+            className="maat-input tabular-nums"
           />
         </label>
 
-        <label className="sm:col-span-3 block space-y-1.5 text-[12px]">
-          <span className="text-[#5A554C]">{t('phoneLast4Label')}</span>
+        <label className="sm:col-span-3 block space-y-1.5 text-[14px]">
+          <span className="text-muted">{t('phoneLast4Label')}</span>
           <input
             type="text"
             required
@@ -94,32 +94,32 @@ export default function TrackingPage() {
               setPhoneLast4(e.target.value.replace(/\D/g, '').slice(0, 4))
             }
             placeholder={t('phoneLast4Placeholder')}
-            className="w-full h-12 px-4 bg-transparent border border-[rgba(23,22,20,0.22)] text-[15px] text-[#171614] tabular-nums"
+            className="maat-input tabular-nums"
           />
         </label>
 
         <button
           type="submit"
           disabled={loading}
-          className="sm:col-span-3 h-12 px-6 bg-[#171614] text-[#F6F2EA] text-[14px] maat-transition hover:opacity-90 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+          className="maat-btn-primary sm:col-span-3 px-6 text-[14px] disabled:opacity-50 cursor-pointer whitespace-nowrap"
         >
           {loading ? t('searching') : t('search')}
         </button>
       </form>
 
       {searched && !record && (
-        <p className="text-[15px] text-[#5A554C] border-t border-[rgba(23,22,20,0.14)] pt-6">
+        <p className="text-[16px] text-muted border-t border-line pt-6">
           {t('notFound')}
         </p>
       )}
 
       {record && (
-        <div className="space-y-8 border-t border-[rgba(23,22,20,0.14)] pt-8">
+        <div className="space-y-10 border-t border-line pt-10">
           <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
-            <h2 className="font-display text-[24px] font-normal text-[#171614]">
+            <h2 className="font-display text-[28px] font-normal text-green">
               {t(`status.${record.status}` as never)}
             </h2>
-            <span className="text-[13px] text-[#5A554C] tabular-nums">
+            <span className="text-[14px] text-gold tabular-nums tracking-[0.04em]">
               {record.orderNumber}
             </span>
           </div>
@@ -127,7 +127,7 @@ export default function TrackingPage() {
           {delayed && (
             <div
               role="status"
-              className="border border-[#785A32] p-4 text-[14px] text-[#785A32]"
+              className="border-t border-b border-gold py-4 text-[15px] text-ink"
               suppressHydrationWarning
             >
               {t('lateNotice', {
@@ -139,39 +139,39 @@ export default function TrackingPage() {
             </div>
           )}
 
-          <dl className="divide-y divide-[rgba(23,22,20,0.14)] text-[14px]">
-            <div className="py-3 flex justify-between gap-4">
-              <dt className="text-[#5A554C]">{t('promisedLabel')}</dt>
-              <dd className="text-[#785A32]" suppressHydrationWarning>
+          <dl className="divide-y divide-line text-[15px]">
+            <div className="py-4 flex justify-between gap-4">
+              <dt className="text-muted">{t('promisedLabel')}</dt>
+              <dd className="text-ink" suppressHydrationWarning>
                 {formatArrivalDate(
                   new Date(record.promisedDeliveryDate),
                   locale,
                 )}
               </dd>
             </div>
-            <div className="py-3 flex justify-between gap-4">
-              <dt className="text-[#5A554C]">{t('destinationLabel')}</dt>
-              <dd className="text-[#171614]">
+            <div className="py-4 flex justify-between gap-4">
+              <dt className="text-muted">{t('destinationLabel')}</dt>
+              <dd className="text-ink">
                 {tDest(record.destinationCountry)}
               </dd>
             </div>
             {record.carrier && (
-              <div className="py-3 flex justify-between gap-4">
-                <dt className="text-[#5A554C]">{t('carrierLabel')}</dt>
-                <dd className="text-[#171614]">{record.carrier}</dd>
+              <div className="py-4 flex justify-between gap-4">
+                <dt className="text-muted">{t('carrierLabel')}</dt>
+                <dd className="text-ink">{record.carrier}</dd>
               </div>
             )}
             {record.trackingNumber && (
-              <div className="py-3 flex justify-between gap-4">
-                <dt className="text-[#5A554C]">{t('trackingNumberLabel')}</dt>
-                <dd className="text-[#171614] tabular-nums">
+              <div className="py-4 flex justify-between gap-4">
+                <dt className="text-muted">{t('trackingNumberLabel')}</dt>
+                <dd className="text-green tabular-nums">
                   {record.trackingUrl &&
                   /^https?:\/\//i.test(record.trackingUrl) ? (
                     <a
                       href={record.trackingUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="underline"
+                      className="underline hover:text-gold maat-transition"
                     >
                       {record.trackingNumber}
                     </a>
@@ -184,19 +184,19 @@ export default function TrackingPage() {
           </dl>
 
           <div className="space-y-4 pt-4">
-            <h3 className="text-[14px] text-[#5A554C]">{t('eventsTitle')}</h3>
-            <div className="divide-y divide-[rgba(23,22,20,0.14)]">
+            <h3 className="text-[13px] text-gold tracking-[0.06em]">{t('eventsTitle')}</h3>
+            <div className="divide-y divide-line">
               {record.events.map((evt, index) => (
                 <div key={`${evt.at}-${index}`} className="py-4 space-y-1">
-                  <div className="flex justify-between gap-4 text-[13px]">
-                    <span className="text-[#171614]">
+                  <div className="flex justify-between gap-4 text-[14px]">
+                    <span className="text-green">
                       {t(`status.${evt.to}` as never)}
                     </span>
-                    <span className="text-[#5A554C] tabular-nums">
+                    <span className="text-muted tabular-nums">
                       {formatFullDate(evt.at, locale)}
                     </span>
                   </div>
-                  <p className="text-[13px] text-[#5A554C]">{evt.note}</p>
+                  <p className="text-[14px] text-muted">{evt.note}</p>
                 </div>
               ))}
             </div>

@@ -19,7 +19,7 @@ export function WhatsAppButton({
     message ||
     (locale === 'ar'
       ? 'مرحباً، أود الاستفسار عن قطعة في دار ماعت.'
-      : 'Hello, I have a question regarding a MAAT object.');
+      : 'Hello, I have a question regarding a MAAT piece.');
   const href = `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
   const ctaLabel =
     label ||
@@ -32,7 +32,7 @@ export function WhatsAppButton({
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className={`inline-flex min-h-[40px] items-center justify-center border border-[#785A32] px-4 text-[13px] text-[#785A32] hover:bg-[#785A32] hover:text-[#F6F2EA] maat-transition ${className}`}
+      className={`inline-flex min-h-[44px] items-center justify-center px-6 text-[14px] maat-btn-secondary ${className}`}
     >
       {ctaLabel}
     </a>

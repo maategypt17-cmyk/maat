@@ -33,9 +33,9 @@ export function ResilientImage({
       <div
         role="img"
         aria-label={alt}
-        className={`bg-[#EFEAE0] flex items-center justify-center border border-[rgba(23,22,20,0.1)] ${className}`}
+        className={`bg-line/60 flex items-center justify-center border border-line ${className}`}
       >
-        <span className="text-xs tracking-[0.2em] text-[#5A554C]">MAAT</span>
+        <span className="text-[14px] tracking-[0.08em] text-muted">MAAT</span>
       </div>
     );
   }

@@ -199,12 +199,14 @@ export default function CheckoutPage() {
 
   if (cart.length === 0) {
     return (
-      <div className="mx-auto max-w-[720px] px-4 sm:px-8 py-20 space-y-6">
-        <h1 className="font-display text-[32px] font-normal">{t('title')}</h1>
-        <p className="text-[15px] text-[#5A554C]">{t('emptyBag')}</p>
+      <div className="mx-auto max-w-[720px] px-4 sm:px-8 py-24 space-y-6">
+        <h1 className="font-display text-[32px] sm:text-[40px] font-normal text-green leading-[1.15]">
+          {t('title')}
+        </h1>
+        <p className="text-[16px] text-muted">{t('emptyBag')}</p>
         <Link
           href="/collection"
-          className="inline-flex h-12 px-6 bg-[#171614] text-[#F6F2EA] text-[14px] items-center"
+          className="maat-btn-primary inline-flex px-8 text-[14px] items-center"
         >
           {locale === 'ar' ? 'تصفح المجموعة' : 'Browse collection'}
         </Link>
@@ -213,37 +215,37 @@ export default function CheckoutPage() {
   }
 
   return (
-    <div className="mx-auto max-w-[1020px] px-4 sm:px-8 py-10 sm:py-14">
-      <div className="border-b border-[rgba(23,22,20,0.14)] pb-6 mb-10 space-y-2">
-        <h1 className="font-display text-[32px] font-normal text-[#171614]">
+    <div className="mx-auto max-w-[1160px] px-4 sm:px-8 py-12 sm:py-20">
+      <div className="border-b border-line pb-6 mb-12 space-y-2">
+        <h1 className="font-display text-[34px] sm:text-[44px] font-normal text-green leading-[1.15]">
           {t('title')}
         </h1>
-        <p className="text-[14px] text-[#5A554C]">{t('subtitle')}</p>
+        <p className="text-[15px] text-muted max-w-[60ch]">{t('subtitle')}</p>
       </div>
 
       <form
         onSubmit={handleSubmit}
-        className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start"
+        className="grid grid-cols-1 lg:grid-cols-12 gap-14 items-start"
       >
-        <div className="lg:col-span-7 space-y-5">
+        <div className="lg:col-span-7 space-y-8">
           {/* In-flow Bag Review */}
-          <div className="border border-[rgba(23,22,20,0.14)] p-4 space-y-3">
-            <p className="text-[13px] text-[#5A554C]">{t('bagItemsTitle')}</p>
-            <div className="divide-y divide-[rgba(23,22,20,0.1)]">
+          <div className="border-t border-b border-line py-5 space-y-3">
+            <p className="text-[13px] text-gold">{t('bagItemsTitle')}</p>
+            <div className="divide-y divide-line">
               {cart.map((item) => (
                 <div
                   key={`${item.productId}-${item.variantId}`}
-                  className="py-3 flex items-center justify-between gap-3 text-[13px]"
+                  className="py-3.5 flex items-center justify-between gap-4 text-[14px]"
                 >
                   <div>
-                    <p className="text-[#171614]">{item.title[locale]}</p>
-                    <p className="text-[12px] text-[#5A554C]">
+                    <p className="text-green">{item.title[locale]}</p>
+                    <p className="text-[13px] text-muted tabular-nums">
                       {item.variantLabel[locale]} ·{' '}
                       {formatMoney(item.unitPrice, currency, locale, rates)}
                     </p>
                   </div>
-                  <div className="flex items-center gap-3">
-                    <div className="h-9 border border-[rgba(23,22,20,0.2)] inline-flex items-center gap-2 px-2">
+                  <div className="flex items-center gap-4">
+                    <div className="h-9 border border-line inline-flex items-center gap-2.5 px-2.5">
                       <button
                         type="button"
                         aria-label={t('decreaseQty')}
@@ -254,11 +256,11 @@ export default function CheckoutPage() {
                             item.qty - 1,
                           )
                         }
-                        className="w-6 cursor-pointer"
+                        className="w-6 text-green hover:text-gold maat-transition cursor-pointer"
                       >
                         −
                       </button>
-                      <span className="tabular-nums">
+                      <span className="tabular-nums text-ink">
                         {formatNumber(item.qty, locale)}
                       </span>
                       <button
@@ -271,7 +273,7 @@ export default function CheckoutPage() {
                             item.qty + 1,
                           )
                         }
-                        className="w-6 cursor-pointer"
+                        className="w-6 text-green hover:text-gold maat-transition cursor-pointer"
                       >
                         +
                       </button>
@@ -281,7 +283,7 @@ export default function CheckoutPage() {
                       onClick={() =>
                         removeFromCart(item.productId, item.variantId)
                       }
-                      className="text-[12px] text-[#5A554C] underline cursor-pointer"
+                      className="text-[13px] text-muted hover:text-gold underline maat-transition cursor-pointer"
                     >
                       {t('remove')}
                     </button>
@@ -291,9 +293,9 @@ export default function CheckoutPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <label className="block space-y-1.5 text-[13px]">
-              <span className="text-[#5A554C]">{t('name')}</span>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+            <label className="block space-y-1.5 text-[14px]">
+              <span className="text-muted">{t('name')}</span>
               <input
                 type="text"
                 required
@@ -301,24 +303,24 @@ export default function CheckoutPage() {
                 maxLength={120}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full h-12 px-3 bg-transparent border border-[rgba(23,22,20,0.22)] text-[15px] text-[#171614]"
+                className="maat-input"
               />
             </label>
 
-            <label className="block space-y-1.5 text-[13px]">
-              <span className="text-[#5A554C]">{t('emailOptional')}</span>
+            <label className="block space-y-1.5 text-[14px]">
+              <span className="text-muted">{t('emailOptional')}</span>
               <input
                 type="email"
                 maxLength={160}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full h-12 px-3 bg-transparent border border-[rgba(23,22,20,0.22)] text-[15px] text-[#171614]"
+                className="maat-input"
               />
             </label>
           </div>
 
-          <label className="block space-y-1.5 text-[13px]">
-            <span className="text-[#5A554C]">{t('phone')}</span>
+          <label className="block space-y-1.5 text-[14px]">
+            <span className="text-muted">{t('phone')}</span>
             <input
               type="tel"
               required
@@ -329,17 +331,17 @@ export default function CheckoutPage() {
                 setPhone(e.target.value);
                 if (phoneError) setPhoneError('');
               }}
-              className="w-full h-12 px-3 bg-transparent border border-[rgba(23,22,20,0.22)] text-[15px] text-[#171614]"
+              className="maat-input"
             />
             {phoneError && (
-              <span role="alert" className="block text-[12px] text-[#8B2E2E]">
+              <span role="alert" className="block text-[13px] text-ink border-s-2 border-gold ps-3 mt-1.5">
                 {phoneError}
               </span>
             )}
           </label>
 
-          <label className="block space-y-1.5 text-[13px]">
-            <span className="text-[#5A554C]">{t('address')}</span>
+          <label className="block space-y-1.5 text-[14px]">
+            <span className="text-muted">{t('address')}</span>
             <input
               type="text"
               required
@@ -347,13 +349,13 @@ export default function CheckoutPage() {
               maxLength={400}
               value={address}
               onChange={(e) => setAddress(e.target.value)}
-              className="w-full h-12 px-3 bg-transparent border border-[rgba(23,22,20,0.22)] text-[15px] text-[#171614]"
+              className="maat-input"
             />
           </label>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <label className="block space-y-1.5 text-[13px]">
-              <span className="text-[#5A554C]">{t('governorate')}</span>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+            <label className="block space-y-1.5 text-[14px]">
+              <span className="text-muted">{t('governorate')}</span>
               <input
                 type="text"
                 required
@@ -362,24 +364,24 @@ export default function CheckoutPage() {
                 value={governorate}
                 placeholder={t('governoratePlaceholder')}
                 onChange={(e) => setGovernorate(e.target.value)}
-                className="w-full h-12 px-3 bg-transparent border border-[rgba(23,22,20,0.22)] text-[15px] text-[#171614]"
+                className="maat-input"
               />
             </label>
 
-            <label className="block space-y-1.5 text-[13px]">
-              <span className="text-[#5A554C]">{t('city')}</span>
+            <label className="block space-y-1.5 text-[14px]">
+              <span className="text-muted">{t('city')}</span>
               <input
                 type="text"
                 required
                 maxLength={100}
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
-                className="w-full h-12 px-3 bg-transparent border border-[rgba(23,22,20,0.22)] text-[15px] text-[#171614]"
+                className="maat-input"
               />
             </label>
 
-            <label className="block space-y-1.5 text-[13px]">
-              <span className="text-[#5A554C]">{t('destination')}</span>
+            <label className="block space-y-1.5 text-[14px]">
+              <span className="text-muted">{t('destination')}</span>
               <select
                 value={destination}
                 onChange={(e) => {
@@ -388,7 +390,7 @@ export default function CheckoutPage() {
                   setGovernorate(tDest(next));
                   setPhoneError('');
                 }}
-                className="w-full h-12 px-3 bg-transparent border border-[rgba(23,22,20,0.22)] text-[14px] text-[#171614]"
+                className="maat-input bg-ivory text-ink"
               >
                 {SHORTEST_MARKETS_FIRST.map((d) => (
                   <option key={d} value={d}>
@@ -399,30 +401,30 @@ export default function CheckoutPage() {
             </label>
           </div>
 
-          <label className="block space-y-1.5 text-[13px]">
-            <span className="text-[#5A554C]">{t('deliveryNotes')}</span>
+          <label className="block space-y-1.5 text-[14px]">
+            <span className="text-muted">{t('deliveryNotes')}</span>
             <textarea
               rows={2}
               maxLength={400}
               value={deliveryNotes}
               onChange={(e) => setDeliveryNotes(e.target.value)}
-              className="w-full p-3 bg-transparent border border-[rgba(23,22,20,0.22)] text-[14px] text-[#171614]"
+              className="maat-input h-auto py-3"
             />
           </label>
 
           {/* Shipping Method Selection with Arrival Dates */}
-          <div className="pt-4 space-y-3 border-t border-[rgba(23,22,20,0.14)]">
-            <span className="block text-[14px] text-[#171614]">
+          <div className="pt-6 space-y-3 border-t border-line">
+            <span className="block text-[15px] text-green">
               {t('shippingMethod')}
             </span>
             <label
-              className={`flex items-center justify-between p-4 border cursor-pointer ${
+              className={`flex items-center justify-between p-4 border cursor-pointer maat-transition ${
                 shippingMethod === 'standard'
-                  ? 'border-[#171614]'
-                  : 'border-[rgba(23,22,20,0.2)]'
+                  ? 'border-gold bg-line/20'
+                  : 'border-line hover:border-green/50'
               }`}
             >
-              <span className="text-[14px] text-[#171614]" suppressHydrationWarning>
+              <span className="text-[14px] text-ink" suppressHydrationWarning>
                 {t('standardShipping', {
                   amount:
                     standardCostEgp === 0
@@ -437,16 +439,17 @@ export default function CheckoutPage() {
                 value="standard"
                 checked={shippingMethod === 'standard'}
                 onChange={() => setShippingMethod('standard')}
+                className="accent-green"
               />
             </label>
             <label
-              className={`flex items-center justify-between p-4 border cursor-pointer ${
+              className={`flex items-center justify-between p-4 border cursor-pointer maat-transition ${
                 shippingMethod === 'express'
-                  ? 'border-[#171614]'
-                  : 'border-[rgba(23,22,20,0.2)]'
+                  ? 'border-gold bg-line/20'
+                  : 'border-line hover:border-green/50'
               }`}
             >
-              <span className="text-[14px] text-[#171614]" suppressHydrationWarning>
+              <span className="text-[14px] text-ink" suppressHydrationWarning>
                 {t('expressShipping', {
                   amount: formatMoney(expressCostEgp, currency, locale, rates),
                   date: formatArrivalDate(expressDate, locale),
@@ -458,25 +461,26 @@ export default function CheckoutPage() {
                 value="express"
                 checked={shippingMethod === 'express'}
                 onChange={() => setShippingMethod('express')}
+                className="accent-green"
               />
             </label>
           </div>
 
           {/* Payment Methods */}
-          <div className="pt-4 space-y-3 border-t border-[rgba(23,22,20,0.14)]">
-            <span className="block text-[14px] text-[#171614]">
+          <div className="pt-6 space-y-3 border-t border-line">
+            <span className="block text-[15px] text-green">
               {t('paymentMethod')}
             </span>
 
             <div className="space-y-2">
               <label
-                className={`flex items-center justify-between p-4 border cursor-pointer ${
+                className={`flex items-center justify-between p-4 border cursor-pointer maat-transition ${
                   effectivePaymentMethod === 'cod' && codAllowed
-                    ? 'border-[#171614]'
-                    : 'border-[rgba(23,22,20,0.2)]'
+                    ? 'border-gold bg-line/20'
+                    : 'border-line hover:border-green/50'
                 } ${!codAllowed ? 'opacity-50 cursor-not-allowed' : ''}`}
               >
-                <span className="text-[14px] text-[#171614]">
+                <span className="text-[14px] text-ink">
                   {t('cod', {
                     fee: formatMoney(settings.codFeeEgp, currency, locale, rates),
                   })}
@@ -488,10 +492,11 @@ export default function CheckoutPage() {
                   disabled={!codAllowed}
                   checked={effectivePaymentMethod === 'cod' && codAllowed}
                   onChange={() => setPaymentMethod('cod')}
+                  className="accent-green"
                 />
               </label>
               {effectivePaymentMethod === 'cod' && codAllowed && (
-                <p className="text-[12px] text-[#785A32] px-1">
+                <p className="text-[13px] text-gold px-1">
                   {t('codConfirmLabel', {
                     amount: formatMoney(totalEgp, currency, locale, rates),
                   })}
@@ -502,13 +507,13 @@ export default function CheckoutPage() {
             {hasInstaPay && (
               <div className="space-y-2">
                 <label
-                  className={`flex items-center justify-between p-4 border cursor-pointer ${
+                  className={`flex items-center justify-between p-4 border cursor-pointer maat-transition ${
                     effectivePaymentMethod === 'instapay'
-                      ? 'border-[#171614]'
-                      : 'border-[rgba(23,22,20,0.2)]'
+                      ? 'border-gold bg-line/20'
+                      : 'border-line hover:border-green/50'
                   }`}
                 >
-                  <span className="text-[14px] text-[#171614]">
+                  <span className="text-[14px] text-ink">
                     {t('instapay', { handle: settings.instaPayHandle })}
                   </span>
                   <input
@@ -517,10 +522,11 @@ export default function CheckoutPage() {
                     value="instapay"
                     checked={effectivePaymentMethod === 'instapay'}
                     onChange={() => setPaymentMethod('instapay')}
+                    className="accent-green"
                   />
                 </label>
                 {effectivePaymentMethod === 'instapay' && (
-                  <p className="text-[12px] text-[#785A32] px-1">
+                  <p className="text-[13px] text-gold px-1">
                     {t('instapayNote', { handle: settings.instaPayHandle })}
                   </p>
                 )}
@@ -530,13 +536,13 @@ export default function CheckoutPage() {
             {hasWallet && (
               <div className="space-y-2">
                 <label
-                  className={`flex items-center justify-between p-4 border cursor-pointer ${
+                  className={`flex items-center justify-between p-4 border cursor-pointer maat-transition ${
                     effectivePaymentMethod === 'wallet'
-                      ? 'border-[#171614]'
-                      : 'border-[rgba(23,22,20,0.2)]'
+                      ? 'border-gold bg-line/20'
+                      : 'border-line hover:border-green/50'
                   }`}
                 >
-                  <span className="text-[14px] text-[#171614]">
+                  <span className="text-[14px] text-ink">
                     {t('wallet', { number: settings.walletNumber })}
                   </span>
                   <input
@@ -545,10 +551,11 @@ export default function CheckoutPage() {
                     value="wallet"
                     checked={effectivePaymentMethod === 'wallet'}
                     onChange={() => setPaymentMethod('wallet')}
+                    className="accent-green"
                   />
                 </label>
                 {effectivePaymentMethod === 'wallet' && (
-                  <p className="text-[12px] text-[#785A32] px-1">
+                  <p className="text-[13px] text-gold px-1">
                     {t('walletNote', { number: settings.walletNumber })}
                   </p>
                 )}
@@ -557,68 +564,71 @@ export default function CheckoutPage() {
 
             {paymobConnected && (
               <label
-                className={`flex items-center justify-between p-4 border cursor-pointer ${
+                className={`flex items-center justify-between p-4 border cursor-pointer maat-transition ${
                   effectivePaymentMethod === 'card'
-                    ? 'border-[#171614]'
-                    : 'border-[rgba(23,22,20,0.2)]'
+                    ? 'border-gold bg-line/20'
+                    : 'border-line hover:border-green/50'
                 }`}
               >
-                <span className="text-[14px] text-[#171614]">{t('card')}</span>
+                <span className="text-[14px] text-ink">{t('card')}</span>
                 <input
                   type="radio"
                   name="paymentMethod"
                   value="card"
                   checked={effectivePaymentMethod === 'card'}
                   onChange={() => setPaymentMethod('card')}
+                  className="accent-green"
                 />
               </label>
             )}
 
             {!codAllowed && !paymobConnected && !hasInstaPay && !hasWallet && (
-              <p className="text-[13px] text-[#8B2E2E]">{t('codOnlyEgypt')}</p>
+              <p role="alert" className="text-[13px] text-ink border-s-2 border-gold ps-3">
+                {t('codOnlyEgypt')}
+              </p>
             )}
           </div>
         </div>
 
-        <div className="lg:col-span-5 border border-[rgba(23,22,20,0.14)] p-6 space-y-4">
-          <div className="space-y-3 text-[14px]">
-            <div className="flex justify-between">
-              <span className="text-[#5A554C]">{t('subtotal')}</span>
-              <span className="tabular-nums font-semibold">
+        <div className="lg:col-span-5 border-t border-gold pt-8 lg:pt-0 lg:border-t-0 lg:border-s lg:border-line lg:ps-10 space-y-5">
+          <div className="space-y-3 text-[15px]">
+            <div className="flex justify-between gap-4">
+              <span className="text-muted">{t('subtotal')}</span>
+              <span className="tabular-nums text-green whitespace-nowrap">
                 {formatMoney(subtotalEgp, currency, locale, rates)}
               </span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-[#5A554C]">{t('shipping')}</span>
-              <span className="tabular-nums">
+            <div className="flex justify-between gap-4">
+              <span className="text-muted">{t('shipping')}</span>
+              <span className="tabular-nums text-ink whitespace-nowrap">
                 {shippingEgp === 0
                   ? t('freeLabel')
                   : formatMoney(shippingEgp, currency, locale, rates)}
               </span>
             </div>
             {codFeeEgp > 0 && (
-              <div className="flex justify-between">
-                <span className="text-[#5A554C]">{t('codFee')}</span>
-                <span className="tabular-nums">
+              <div className="flex justify-between gap-4">
+                <span className="text-muted">{t('codFee')}</span>
+                <span className="tabular-nums text-ink whitespace-nowrap">
                   {formatMoney(codFeeEgp, currency, locale, rates)}
                 </span>
               </div>
             )}
-            <div className="flex justify-between border-t border-[rgba(23,22,20,0.14)] pt-3 text-[17px]">
-              <span>{t('total')}</span>
-              <span className="font-semibold tabular-nums">
+            <div className="flex justify-between gap-4 border-t border-line pt-4 text-[18px]">
+              <span className="text-green">{t('total')}</span>
+              <span className="text-green tabular-nums whitespace-nowrap">
                 {formatMoney(totalEgp, currency, locale, rates)}
               </span>
             </div>
           </div>
 
-          <p className="text-[14px] text-[#785A32]" suppressHydrationWarning>
+          <p className="text-[14px] text-gold" suppressHydrationWarning>
             {t('promisedDate', {
               date: formatArrivalDate(promisedDate, locale),
             })}
           </p>
 
-          <label className="flex items-start gap-2.5 text-[13px] text-[#5A554C] cursor-pointer pt-2">
+          <label className="flex items-start gap-2.5 text-[14px] text-muted cursor-pointer pt-2">
             <input
               type="checkbox"
               checked={termsAccepted}
@@ -628,13 +638,13 @@ export default function CheckoutPage() {
                   setErrorMsg('');
                 }
               }}
-              className="mt-1"
+              className="mt-1 accent-green"
             />
             <span>
               {t('termsLabel')}{' '}
               <Link
                 href="/policies"
-                className="text-[#171614] underline hover:text-[#785A32]"
+                className="text-green underline hover:text-gold maat-transition"
               >
                 {t('termsLink')}
               </Link>
@@ -642,7 +652,7 @@ export default function CheckoutPage() {
           </label>
 
           {errorMsg && (
-            <p role="alert" className="text-[13px] text-[#8B2E2E]">
+            <p role="alert" className="text-[13px] text-ink border-s-2 border-gold ps-3">
               {errorMsg}
             </p>
           )}
@@ -650,7 +660,7 @@ export default function CheckoutPage() {
           <button
             type="submit"
             disabled={submitting || !canPlaceOrder}
-            className="w-full h-[52px] bg-[#171614] text-[#F6F2EA] text-[15px] maat-transition hover:opacity-90 disabled:opacity-50 cursor-pointer"
+            className="maat-btn-primary w-full text-[15px] disabled:opacity-50 cursor-pointer"
           >
             {submitting ? t('submitting') : t('submitOrder')}
           </button>

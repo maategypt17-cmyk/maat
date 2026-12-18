@@ -1,6 +1,6 @@
-const CACHE_NAME = 'maat-shell-v1';
+const CACHE_NAME = 'maat-shell-v2';
 const SHELL_ASSETS = [
-  '/ar',
+  '/',
   '/en',
   '/offline',
   '/manifest.webmanifest',

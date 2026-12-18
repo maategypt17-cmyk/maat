@@ -105,43 +105,43 @@ export default function ConfirmationPage({
     : `https://wa.me/?text=${encodeURIComponent(whatsappMessage)}`;
 
   return (
-    <div className="mx-auto max-w-[720px] px-4 sm:px-8 py-14 sm:py-20 space-y-8">
-      <div className="border-b border-[rgba(23,22,20,0.14)] pb-6 space-y-2">
-        <h1 className="font-display text-[32px] font-normal text-[#171614]">
+    <div className="mx-auto max-w-[720px] px-4 sm:px-8 py-16 sm:py-24 space-y-10">
+      <div className="border-b border-line pb-6 space-y-2">
+        <h1 className="font-display text-[34px] sm:text-[42px] font-normal text-green leading-[1.15]">
           {t('title')}
         </h1>
-        <p className="text-[15px] text-[#785A32] tabular-nums">{decoded}</p>
+        <p className="text-[15px] text-gold tabular-nums tracking-[0.04em]">{decoded}</p>
       </div>
 
       {loading ? (
-        <div className="h-32 bg-[#EFEAE0]" />
+        <div className="h-32 bg-line/40" />
       ) : !summary ? (
-        <p className="text-[15px] text-[#5A554C]">{t('notFound')}</p>
+        <p className="text-[16px] text-muted">{t('notFound')}</p>
       ) : (
-        <dl className="divide-y divide-[rgba(23,22,20,0.14)] text-[14px]">
+        <dl className="divide-y divide-line text-[15px]">
           <div className="py-4 flex justify-between gap-4">
-            <dt className="text-[#5A554C]">{t('orderNumberLabel')}</dt>
-            <dd className="tabular-nums font-semibold text-[#171614]">
+            <dt className="text-muted">{t('orderNumberLabel')}</dt>
+            <dd className="tabular-nums text-green">
               {summary.orderNumber}
             </dd>
           </div>
           {typeof summary.totalEgp === 'number' && (
             <div className="py-4 flex justify-between gap-4">
-              <dt className="text-[#5A554C]">{t('amountLabel')}</dt>
-              <dd className="tabular-nums font-semibold text-[#171614]" suppressHydrationWarning>
+              <dt className="text-muted">{t('amountLabel')}</dt>
+              <dd className="tabular-nums text-green whitespace-nowrap" suppressHydrationWarning>
                 {formatMoney(summary.totalEgp, currency, locale, rates)}
               </dd>
             </div>
           )}
           <div className="py-4 flex justify-between gap-4">
-            <dt className="text-[#5A554C]">{t('promisedDateLabel')}</dt>
-            <dd className="text-[#785A32]" suppressHydrationWarning>
+            <dt className="text-muted">{t('promisedDateLabel')}</dt>
+            <dd className="text-ink" suppressHydrationWarning>
               {formatArrivalDate(new Date(summary.promisedDeliveryDate), locale)}
             </dd>
           </div>
           <div className="py-4 flex justify-between gap-4">
-            <dt className="text-[#5A554C]">{t('paymentStatusLabel')}</dt>
-            <dd className="text-[#171614]">
+            <dt className="text-muted">{t('paymentStatusLabel')}</dt>
+            <dd className="text-ink">
               {tTrack(`payment.${summary.paymentStatus}` as never)}
             </dd>
           </div>
@@ -153,19 +153,19 @@ export default function ConfirmationPage({
           href={whatsappHref}
           target="_blank"
           rel="noopener noreferrer"
-          className="h-[52px] px-7 bg-[#171614] text-[#F6F2EA] text-[14px] flex items-center justify-center maat-transition hover:opacity-90"
+          className="maat-btn-primary px-8 text-[14px] flex items-center justify-center"
         >
           {t('whatsappConfirmCta')}
         </a>
         <Link
           href={trackingHref}
-          className="h-[52px] px-7 border border-[#171614] text-[#171614] text-[14px] flex items-center justify-center maat-transition hover:bg-[#EFEAE0]"
+          className="maat-btn-secondary px-8 text-[14px] flex items-center justify-center"
         >
           {t('trackOrder')}
         </Link>
         <Link
           href="/"
-          className="h-[52px] px-7 border border-[rgba(23,22,20,0.22)] text-[#171614] text-[14px] flex items-center justify-center maat-transition hover:border-[#171614]"
+          className="maat-btn-secondary px-8 text-[14px] flex items-center justify-center border-line text-ink"
         >
           {t('continueShopping')}
         </Link>

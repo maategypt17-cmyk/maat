@@ -5,13 +5,13 @@ export default function manifest(): MetadataRoute.Manifest {
     name: 'MAAT · ماعت',
     short_name: 'MAAT',
     description:
-      'Calm, exact luxury storefront for curated objects in Egypt — demand-first, bilingual Arabic and English.',
+      'Refined women\'s fashion and beauty house in Cairo — abayas, lingerie, skincare, makeup, accessories, and bags.',
     start_url: '/',
     scope: '/',
     display: 'standalone',
     orientation: 'portrait',
-    background_color: '#F6F2EA',
-    theme_color: '#171614',
+    background_color: '#FAF7F0',
+    theme_color: '#0E3B2E',
     lang: 'ar',
     dir: 'rtl',
     icons: [

@@ -2,15 +2,15 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 
 export const viewport: Viewport = {
-  themeColor: '#171614',
+  themeColor: '#0E3B2E',
   width: 'device-width',
   initialScale: 1,
 };
 
 export const metadata: Metadata = {
-  title: 'MAAT (ماعت) — Curated Objects',
+  title: 'MAAT (ماعت) — Women\'s Fashion & Beauty',
   description:
-    'Calm, exact luxury storefront for curated objects in Egypt — demand-first, bilingual Arabic and English.',
+    'Refined women\'s fashion and beauty house in Cairo — abayas, lingerie, skincare, makeup, accessories, and bags.',
   manifest: '/manifest.webmanifest',
   appleWebApp: {
     capable: true,
@@ -26,16 +26,16 @@ export const metadata: Metadata = {
     apple: '/apple-touch-icon.png',
   },
   openGraph: {
-    title: 'MAAT (ماعت) — Curated Objects',
+    title: 'MAAT (ماعت) — Women\'s Fashion & Beauty',
     description:
-      'Calm, exact luxury storefront for curated objects in Egypt — demand-first, bilingual Arabic and English.',
+      'Refined women\'s fashion and beauty house in Cairo — abayas, lingerie, skincare, makeup, accessories, and bags.',
     type: 'website',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'MAAT (ماعت) — Curated Objects',
+    title: 'MAAT (ماعت) — Women\'s Fashion & Beauty',
     description:
-      'Calm, exact luxury storefront for curated objects in Egypt — demand-first, bilingual Arabic and English.',
+      'Refined women\'s fashion and beauty house in Cairo — abayas, lingerie, skincare, makeup, accessories, and bags.',
   },
 };
 

@@ -23,18 +23,18 @@ export class ErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-[60vh] flex items-center justify-center px-6 py-20 bg-[#F6F2EA] text-[#171614]">
-          <div className="max-w-md w-full border-t border-b border-[rgba(23,22,20,0.14)] py-10 space-y-4">
-            <p className="text-base font-normal">
+        <div className="min-h-[60vh] flex items-center justify-center px-6 py-20 bg-ivory text-ink">
+          <div className="max-w-md w-full border-t border-b border-line py-10 space-y-5">
+            <p className="text-[16px] leading-[1.9] text-green">
               An unexpected error occurred while reading store data.
             </p>
-            <p className="text-xs text-[#5A554C] break-words">
+            <p className="text-[14px] text-muted break-words">
               {this.state.message}
             </p>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="h-11 px-6 bg-[#171614] text-[#F6F2EA] text-sm maat-transition hover:opacity-90"
+              className="h-12 px-7 maat-btn-primary text-[14px] cursor-pointer"
             >
               Reload
             </button>

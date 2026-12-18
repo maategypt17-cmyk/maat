@@ -8,6 +8,7 @@ import {
   buildProductMetadata,
   buildProductStructuredData,
 } from '@/lib/product-seo';
+import { SIX_DEPARTMENTS_CATALOG } from '@/lib/departments-catalog';
 import type { Locale } from '@/types/maat';
 
 export const revalidate = 300;
@@ -20,7 +21,10 @@ export async function generateMetadata({
   const { locale, slug } = await params;
   const validLocale: Locale = locale === 'en' ? 'en' : 'ar';
   const decodedSlug = decodeURIComponent(slug);
-  const product = await getServerLiveProductBySlug(decodedSlug);
+  const fashionMatch = SIX_DEPARTMENTS_CATALOG.find(
+    (p) => p.slug === decodedSlug,
+  );
+  const product = fashionMatch ?? (await getServerLiveProductBySlug(decodedSlug));
   return buildProductMetadata(product, validLocale, decodedSlug);
 }
 
@@ -33,17 +37,22 @@ export default async function CollectionProductPage({
   const validLocale: Locale = locale === 'en' ? 'en' : 'ar';
   const decodedSlug = decodeURIComponent(slug);
 
-  const [product, allLive] = await Promise.all([
-    getServerLiveProductBySlug(decodedSlug),
+  const fashionMatch = SIX_DEPARTMENTS_CATALOG.find(
+    (p) => p.slug === decodedSlug,
+  );
+  const [serverProduct, allLive] = await Promise.all([
+    fashionMatch ? Promise.resolve(fashionMatch) : getServerLiveProductBySlug(decodedSlug),
     listServerLiveProducts(),
   ]);
+  const product = fashionMatch ?? serverProduct;
+  const pool = fashionMatch ? SIX_DEPARTMENTS_CATALOG : allLive;
 
   const related = product
     ? [
-        ...allLive.filter(
+        ...pool.filter(
           (p) => p.id !== product.id && p.category === product.category,
         ),
-        ...allLive.filter(
+        ...pool.filter(
           (p) => p.id !== product.id && p.category !== product.category,
         ),
       ].slice(0, 4)

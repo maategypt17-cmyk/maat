@@ -223,62 +223,62 @@ export default function AccountPage() {
 
   if (!mounted || loadingAuth) {
     return (
-      <div className="mx-auto max-w-[720px] px-4 py-20 text-center text-[14px] text-[#5A554C]">
+      <div className="mx-auto max-w-[720px] px-4 py-24 text-center text-[15px] text-muted">
         {t('loading')}
       </div>
     );
   }
 
-  // SIGNED OUT STATE: Exactly one card with Google sign-in and email link
+  // SIGNED OUT STATE: Clean hairline panel with Google sign-in and email link
   if (!user) {
     return (
-      <div className="mx-auto max-w-[560px] px-4 sm:px-8 py-16 sm:py-24">
-        <div className="border border-[rgba(23,22,20,0.18)] bg-[#F6F2EA] p-8 sm:p-10 space-y-8">
-          <div className="space-y-2 text-center">
-            <h1 className="font-display text-[28px] font-normal text-[#171614]">
+      <div className="mx-auto max-w-[540px] px-4 sm:px-8 py-20 sm:py-28">
+        <div className="border-t border-b border-gold bg-ivory py-12 space-y-9">
+          <div className="space-y-2.5 text-center">
+            <h1 className="font-display text-[32px] sm:text-[38px] font-normal text-green leading-[1.15]">
               {t('title')}
             </h1>
-            <p className="text-[14px] text-[#5A554C]">
+            <p className="text-[15px] text-muted">
               {tAuth('emailPrompt')}
             </p>
           </div>
 
-          <div className="space-y-4">
+          <div className="space-y-5">
             <button
               type="button"
               onClick={() => void handleGoogleSignIn()}
-              className="w-full h-13 border border-[#171614] bg-[#171614] text-[#F6F2EA] text-[15px] font-normal flex items-center justify-center gap-3 maat-transition hover:opacity-90 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#785A32]"
+              className="maat-btn-primary w-full text-[15px] flex items-center justify-center gap-3 cursor-pointer"
             >
               <span>{tAuth('googleBtn')}</span>
             </button>
 
-            <div className="flex items-center gap-4 text-[13px] text-[#5A554C] py-2">
-              <div className="flex-1 h-px bg-[rgba(23,22,20,0.15)]" />
+            <div className="flex items-center gap-4 text-[13px] text-muted py-1">
+              <div className="flex-1 h-px bg-line" />
               <span>{t('or')}</span>
-              <div className="flex-1 h-px bg-[rgba(23,22,20,0.15)]" />
+              <div className="flex-1 h-px bg-line" />
             </div>
 
-            <form onSubmit={handleEmailLinkSubmit} className="space-y-4">
-              <label className="block space-y-1.5 text-[13px]">
-                <span className="text-[#5A554C]">{tAuth('emailTitle')}</span>
+            <form onSubmit={handleEmailLinkSubmit} className="space-y-5">
+              <label className="block space-y-1.5 text-[14px]">
+                <span className="text-muted">{tAuth('emailTitle')}</span>
                 <input
                   type="email"
                   required
                   placeholder={tAuth('emailPlaceholder')}
                   value={emailInput}
                   onChange={(e) => setEmailInput(e.target.value)}
-                  className="w-full h-12 px-3 bg-transparent border border-[rgba(23,22,20,0.22)] text-[15px] text-[#171614] focus-visible:outline-2 focus-visible:outline-[#785A32]"
+                  className="maat-input"
                 />
               </label>
 
               {authError && (
-                <p role="alert" className="text-[13px] text-[#8B2E2E]">
+                <p role="alert" className="text-[13px] text-ink border-s-2 border-gold ps-3">
                   {authError}
                 </p>
               )}
 
               {authSuccess && (
-                <p role="status" className="text-[13px] text-[#2E6B4E]">
+                <p role="status" className="text-[13px] text-green border-s-2 border-gold ps-3">
                   {authSuccess}
                 </p>
               )}
@@ -286,7 +286,7 @@ export default function AccountPage() {
               <button
                 type="submit"
                 disabled={sendingLink}
-                className="w-full h-12 border border-[rgba(23,22,20,0.22)] text-[#171614] text-[14px] font-normal hover:border-[#171614] maat-transition cursor-pointer disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-[#785A32]"
+                className="maat-btn-secondary w-full text-[14px] cursor-pointer disabled:opacity-50"
               >
                 {sendingLink ? '...' : tAuth('sendLink')}
               </button>
@@ -299,57 +299,57 @@ export default function AccountPage() {
 
   // SIGNED IN STATE
   return (
-    <div className="mx-auto max-w-[960px] px-4 sm:px-8 py-10 sm:py-16 space-y-12">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-[rgba(23,22,20,0.14)] pb-6">
+    <div className="mx-auto max-w-[960px] px-4 sm:px-8 py-12 sm:py-20 space-y-14">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-line pb-6">
         <div>
-          <h1 className="font-display text-[32px] font-normal text-[#171614]">
+          <h1 className="font-display text-[34px] sm:text-[42px] font-normal text-green leading-[1.15]">
             {t('title')}
           </h1>
-          <p className="text-[14px] text-[#5A554C] mt-1">
-            {t('signedInAs')}: <strong className="text-[#171614]">{user.email || user.uid}</strong>
+          <p className="text-[15px] text-muted mt-1">
+            {t('signedInAs')}: <span className="text-green">{user.email || user.uid}</span>
           </p>
         </div>
         <button
           type="button"
           onClick={() => void signOut(auth)}
-          className="self-start sm:self-auto min-h-[40px] px-4 border border-[rgba(23,22,20,0.22)] text-[13px] text-[#171614] hover:border-[#171614] maat-transition cursor-pointer"
+          className="maat-btn-secondary self-start sm:self-auto min-h-[42px] h-[42px] px-5 text-[14px] cursor-pointer"
         >
           {t('signOut')}
         </button>
       </div>
 
       {/* Editable Phone Number Profile */}
-      <section className="border border-[rgba(23,22,20,0.14)] p-6 space-y-4">
-        <h2 className="text-[16px] font-normal text-[#171614]">{t('profileTitle')}</h2>
-        <form onSubmit={handleSavePhone} className="space-y-4 max-w-md">
-          <label className="block space-y-1.5 text-[13px]">
-            <span className="text-[#5A554C]">{t('phone')}</span>
+      <section className="border-b border-line pb-12 space-y-5">
+        <h2 className="font-display text-[26px] font-normal text-green">{t('profileTitle')}</h2>
+        <form onSubmit={handleSavePhone} className="space-y-5 max-w-md">
+          <label className="block space-y-1.5 text-[14px]">
+            <span className="text-muted">{t('phone')}</span>
             <input
               type="tel"
               value={phoneInput}
               onChange={(e) => setPhoneInput(e.target.value)}
               placeholder="+20 100 000 0000"
-              className="w-full h-11 px-3 bg-transparent border border-[rgba(23,22,20,0.22)] text-[14px] text-[#171614]"
+              className="maat-input"
             />
           </label>
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-5">
             <button
               type="submit"
-              className="h-11 px-6 bg-[#171614] text-[#F6F2EA] text-[13px] hover:opacity-90 maat-transition cursor-pointer"
+              className="maat-btn-primary px-7 text-[14px] cursor-pointer"
             >
               {t('savePhone')}
             </button>
             {phoneSavedMsg && (
-              <span className="text-[13px] text-[#2E6B4E]">{t('phoneSaved')}</span>
+              <span className="text-[14px] text-gold">{t('phoneSaved')}</span>
             )}
           </div>
         </form>
       </section>
 
       {/* Saved Delivery Addresses */}
-      <section className="border border-[rgba(23,22,20,0.14)] p-6 space-y-6">
-        <div className="flex items-center justify-between">
-          <h2 className="text-[16px] font-normal text-[#171614]">{t('addressesTitle')}</h2>
+      <section className="border-b border-line pb-12 space-y-6">
+        <div className="flex items-center justify-between gap-4">
+          <h2 className="font-display text-[26px] font-normal text-green">{t('addressesTitle')}</h2>
           <button
             type="button"
             onClick={() => {
@@ -362,66 +362,66 @@ export default function AccountPage() {
               setAddrIsDefault(addresses.length === 0);
               setShowAddressForm(true);
             }}
-            className="min-h-[40px] px-3 border border-[#171614] text-[13px] text-[#171614] hover:bg-[#171614] hover:text-[#F6F2EA] maat-transition cursor-pointer"
+            className="maat-btn-secondary min-h-[42px] h-[42px] px-5 text-[14px] cursor-pointer"
           >
             {t('addAddress')}
           </button>
         </div>
 
         {showAddressForm && (
-          <form onSubmit={handleSaveAddress} className="border border-[rgba(23,22,20,0.2)] p-5 space-y-4 bg-[#EFEAE0]/30">
-            <h3 className="text-[14px] font-semibold text-[#171614]">
+          <form onSubmit={handleSaveAddress} className="border-t border-b border-gold py-6 space-y-5">
+            <h3 className="font-display text-[22px] font-normal text-green">
               {editingAddressId ? t('editAddress') : t('addAddress')}
             </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <label className="block space-y-1 text-[13px]">
-                <span className="text-[#5A554C]">{t('fullName')}</span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+              <label className="block space-y-1.5 text-[14px]">
+                <span className="text-muted">{t('fullName')}</span>
                 <input
                   type="text"
                   required
                   value={addrName}
                   onChange={(e) => setAddrName(e.target.value)}
-                  className="w-full h-10 px-3 bg-transparent border border-[rgba(23,22,20,0.22)] text-[13px]"
+                  className="maat-input"
                 />
               </label>
-              <label className="block space-y-1 text-[13px]">
-                <span className="text-[#5A554C]">{t('phone')}</span>
+              <label className="block space-y-1.5 text-[14px]">
+                <span className="text-muted">{t('phone')}</span>
                 <input
                   type="tel"
                   required
                   value={addrPhone}
                   onChange={(e) => setAddrPhone(e.target.value)}
-                  className="w-full h-10 px-3 bg-transparent border border-[rgba(23,22,20,0.22)] text-[13px]"
+                  className="maat-input"
                 />
               </label>
             </div>
-            <label className="block space-y-1 text-[13px]">
-              <span className="text-[#5A554C]">{t('addressLine')}</span>
+            <label className="block space-y-1.5 text-[14px]">
+              <span className="text-muted">{t('addressLine')}</span>
               <input
                 type="text"
                 required
                 value={addrLine}
                 onChange={(e) => setAddrLine(e.target.value)}
-                className="w-full h-10 px-3 bg-transparent border border-[rgba(23,22,20,0.22)] text-[13px]"
+                className="maat-input"
               />
             </label>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <label className="block space-y-1 text-[13px]">
-                <span className="text-[#5A554C]">{t('city')}</span>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+              <label className="block space-y-1.5 text-[14px]">
+                <span className="text-muted">{t('city')}</span>
                 <input
                   type="text"
                   required
                   value={addrCity}
                   onChange={(e) => setAddrCity(e.target.value)}
-                  className="w-full h-10 px-3 bg-transparent border border-[rgba(23,22,20,0.22)] text-[13px]"
+                  className="maat-input"
                 />
               </label>
-              <label className="block space-y-1 text-[13px]">
-                <span className="text-[#5A554C]">{t('governorate')}</span>
+              <label className="block space-y-1.5 text-[14px]">
+                <span className="text-muted">{t('governorate')}</span>
                 <select
                   value={addrGov}
                   onChange={(e) => setAddrGov(e.target.value as DestinationCountry)}
-                  className="w-full h-10 px-2 bg-transparent border border-[rgba(23,22,20,0.22)] text-[13px]"
+                  className="maat-input bg-ivory text-ink"
                 >
                   {SHORTEST_MARKETS_FIRST.map((d) => (
                     <option key={d} value={d}>
@@ -430,28 +430,29 @@ export default function AccountPage() {
                   ))}
                 </select>
               </label>
-              <div className="flex items-center pt-5">
-                <label className="flex items-center gap-2 text-[13px] cursor-pointer">
+              <div className="flex items-end pb-3">
+                <label className="flex items-center gap-2.5 text-[14px] text-ink cursor-pointer">
                   <input
                     type="checkbox"
                     checked={addrIsDefault}
                     onChange={(e) => setAddrIsDefault(e.target.checked)}
+                    className="accent-green"
                   />
                   <span>{t('setDefault')}</span>
                 </label>
               </div>
             </div>
-            <div className="flex items-center gap-3 pt-2">
+            <div className="flex items-center gap-4 pt-2">
               <button
                 type="submit"
-                className="h-10 px-5 bg-[#171614] text-[#F6F2EA] text-[13px] hover:opacity-90 cursor-pointer"
+                className="maat-btn-primary px-7 text-[14px] cursor-pointer"
               >
                 {t('saveAddress')}
               </button>
               <button
                 type="button"
                 onClick={() => setShowAddressForm(false)}
-                className="h-10 px-4 border border-[rgba(23,22,20,0.2)] text-[13px] cursor-pointer"
+                className="maat-btn-secondary px-6 text-[14px] cursor-pointer"
               >
                 {t('cancel')}
               </button>
@@ -460,22 +461,22 @@ export default function AccountPage() {
         )}
 
         {addresses.length === 0 ? (
-          <p className="text-[14px] text-[#5A554C]">{t('noAddresses')}</p>
+          <p className="text-[15px] text-muted">{t('noAddresses')}</p>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-2 divide-y divide-line md:divide-y-0">
             {addresses.map((addr) => (
-              <div key={addr.id} className="border border-[rgba(23,22,20,0.14)] p-4 space-y-2 text-[13px]">
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-[#171614]">{addr.name}</span>
+              <div key={addr.id} className="py-5 md:border-b md:border-line space-y-2 text-[14px]">
+                <div className="flex items-center justify-between gap-4">
+                  <span className="font-display text-[19px] text-green">{addr.name}</span>
                   {addr.isDefault && (
-                    <span className="text-[11px] bg-[#171614] text-[#F6F2EA] px-2 py-0.5">
+                    <span className="text-[12px] text-gold tracking-[0.06em]">
                       {t('defaultLabel')}
                     </span>
                   )}
                 </div>
-                <p className="text-[#5A554C]">{addr.address}, {addr.city}</p>
-                <p className="text-[#5A554C]">{tDest(addr.governorate as DestinationCountry)} · {addr.phone}</p>
-                <div className="flex items-center gap-3 pt-2 border-t border-[rgba(23,22,20,0.08)]">
+                <p className="text-muted">{addr.address}, {addr.city}</p>
+                <p className="text-muted">{tDest(addr.governorate as DestinationCountry)} · {addr.phone}</p>
+                <div className="flex items-center gap-5 pt-2">
                   <button
                     type="button"
                     onClick={() => {
@@ -488,14 +489,14 @@ export default function AccountPage() {
                       setAddrIsDefault(addr.isDefault);
                       setShowAddressForm(true);
                     }}
-                    className="text-[#171614] underline cursor-pointer"
+                    className="text-green hover:text-gold underline maat-transition cursor-pointer"
                   >
                     {t('editAddress')}
                   </button>
                   <button
                     type="button"
                     onClick={() => void handleDeleteAddress(addr.id)}
-                    className="text-[#8B2E2E] underline cursor-pointer"
+                    className="text-muted hover:text-ink underline maat-transition cursor-pointer"
                   >
                     {t('deleteAddress')}
                   </button>
@@ -507,33 +508,33 @@ export default function AccountPage() {
       </section>
 
       {/* Customer Order History (Read-only) */}
-      <section className="border border-[rgba(23,22,20,0.14)] p-6 space-y-6">
-        <h2 className="text-[16px] font-normal text-[#171614]">{t('ordersTitle')}</h2>
+      <section className="space-y-6">
+        <h2 className="font-display text-[26px] font-normal text-green">{t('ordersTitle')}</h2>
         {dataLoading ? (
-          <p className="text-[14px] text-[#5A554C]">{t('loadingOrders')}</p>
+          <p className="text-[15px] text-muted">{t('loadingOrders')}</p>
         ) : orders.length === 0 ? (
-          <p className="text-[14px] text-[#5A554C]">{t('noOrders')}</p>
+          <p className="text-[15px] text-muted">{t('noOrders')}</p>
         ) : (
-          <div className="divide-y divide-[rgba(23,22,20,0.14)]">
+          <div className="divide-y divide-line border-t border-b border-line">
             {orders.map((ord) => (
-              <div key={ord.id} className="py-4 space-y-2 text-[13px]">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-                  <div className="flex items-center gap-2">
-                    <span className="font-semibold text-[#171614] tabular-nums">{ord.orderNumber}</span>
-                    <span className="text-[#5A554C]" suppressHydrationWarning>
+              <div key={ord.id} className="py-5 space-y-2 text-[14px]">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="flex items-center gap-3">
+                    <span className="text-green tabular-nums">{ord.orderNumber}</span>
+                    <span className="text-muted" suppressHydrationWarning>
                       ({formatFullDate(ord.createdAt, locale)})
                     </span>
                   </div>
-                  <div className="flex items-center gap-3">
-                    <span className="px-2 py-0.5 border border-[rgba(23,22,20,0.2)] text-[12px]">
+                  <div className="flex items-center gap-5">
+                    <span className="text-[13px] text-gold">
                       {tTrack(`status.${ord.status}` as never)}
                     </span>
-                    <span className="font-semibold tabular-nums" suppressHydrationWarning>
+                    <span className="text-green tabular-nums whitespace-nowrap" suppressHydrationWarning>
                       {formatMoney(ord.total, currency, locale, rates)}
                     </span>
                   </div>
                 </div>
-                <p className="text-[#5A554C]">
+                <p className="text-muted">
                   {ord.customer.name} · {ord.customer.address}, {ord.customer.city} ({ord.customer.phone})
                 </p>
               </div>

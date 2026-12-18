@@ -26,12 +26,12 @@ export async function generateMetadata({
   return buildLocaleMetadata({
     locale: validLocale,
     path: '/',
-    titleAr: 'ماعت | MAAT — دار مقتنيات مختارة في القاهرة',
-    titleEn: 'MAAT | ماعت — Curated Architectural Objects in Cairo',
+    titleAr: 'ماعت | MAAT — أزياء وجمال المرأة العصرية في القاهرة',
+    titleEn: 'MAAT | ماعت — Women\'s Fashion & Beauty in Cairo',
     descAr:
-      'دار مختارة للقطع الفاخرة في مصر بمواصفات خامة صريحة ومواعيد وصول محسوبة لكل وجهة.',
+      'دار متخصصة في أزياء وجمال المرأة في مصر: عبايات، لانجيري، عناية بالبشرة، مكياج، إكسسوارات وشنط.',
     descEn:
-      'Curated luxury storefront in Cairo with verified material specifications and working-day delivery windows.',
+      'Women\'s fashion and beauty storefront in Cairo featuring abayas, lingerie, skincare, makeup, accessories, and bags.',
   });
 }
 
@@ -87,7 +87,7 @@ export default async function LocaleLayout({
   return (
     <html lang={locale} dir={dir} suppressHydrationWarning>
       <body
-        className="min-h-screen flex flex-col bg-[#F6F2EA] text-[#171614] selection:bg-[#785A32]/15"
+        className="min-h-screen flex flex-col bg-ivory text-ink selection:bg-green/15"
         suppressHydrationWarning
       >
         <script
@@ -98,7 +98,11 @@ export default async function LocaleLayout({
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }}
         />
-        <NextIntlClientProvider locale={locale} messages={messages}>
+        <NextIntlClientProvider
+          locale={locale}
+          messages={messages}
+          timeZone="Africa/Cairo"
+        >
           <ErrorBoundary>
             <StoreProvider
               locale={locale as Locale}

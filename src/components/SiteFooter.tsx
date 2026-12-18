@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/routing';
 import { useStore } from '@/components/StoreProvider';
 import { MaatMark } from '@/components/MaatMark';
+import { DEPARTMENTS } from '@/lib/departments-catalog';
 import type { Locale } from '@/types/maat';
 
 export function SiteFooter({ locale }: { locale: Locale }) {
@@ -18,60 +19,72 @@ export function SiteFooter({ locale }: { locale: Locale }) {
     locale === 'ar' ? settings.workingHoursAr : settings.workingHoursEn;
 
   return (
-    <footer className="w-full border-t border-[rgba(23,22,20,0.14)] bg-[#F6F2EA] mt-16">
-      <div className="mx-auto max-w-[1280px] px-4 sm:px-8 py-14 space-y-12 text-[14px] text-[#5A554C]">
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-12">
-          {/* Column 1: Collection */}
-          <div className="space-y-3">
-            <h2 className="text-[12px] tracking-[0.16em] text-[#785A32] uppercase">
+    <footer className="w-full border-t border-gold bg-green-deep text-ivory mt-20">
+      <div className="mx-auto max-w-[1280px] px-4 sm:px-8 py-16 lg:py-20 space-y-14 text-[14px] text-ivory/80">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-10 lg:gap-12">
+          {/* Column 1: Departments */}
+          <div className="space-y-4">
+            <h2
+              className={`text-[14px] text-gold font-normal ${
+                locale === 'en' ? 'uppercase tracking-[0.08em]' : ''
+              }`}
+            >
               {t('colCollection')}
             </h2>
             <ul className="space-y-2.5">
               <li>
                 <Link
                   href="/collection"
-                  className="hover:text-[#171614] maat-transition"
+                  className="hover:text-gold maat-transition"
                 >
-                  {locale === 'ar' ? 'المجموعة' : 'Collection'}
+                  {locale === 'ar' ? 'كل الأقسام' : 'All departments'}
+                </Link>
+              </li>
+              {DEPARTMENTS.map((dept) => (
+                <li key={dept.id}>
+                  <Link
+                    href={`/collection?category=${dept.id}`}
+                    className="hover:text-gold maat-transition"
+                  >
+                    {locale === 'ar' ? dept.ar : dept.en}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Column 2: The House */}
+          <div className="space-y-4">
+            <h2
+              className={`text-[14px] text-gold font-normal ${
+                locale === 'en' ? 'uppercase tracking-[0.08em]' : ''
+              }`}
+            >
+              {t('colHouse')}
+            </h2>
+            <ul className="space-y-2.5">
+              <li>
+                <Link href="/about" className="hover:text-gold maat-transition">
+                  {t('about')}
                 </Link>
               </li>
               <li>
-                <Link
-                  href="/demand"
-                  className="hover:text-[#171614] maat-transition"
-                >
+                <Link href="/demand" className="hover:text-gold maat-transition">
                   {t('demand')}
                 </Link>
               </li>
               <li>
                 <Link
                   href="/size-guide"
-                  className="hover:text-[#171614] maat-transition"
+                  className="hover:text-gold maat-transition"
                 >
                   {t('sizeGuide')}
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          {/* Column 2: The House */}
-          <div className="space-y-3">
-            <h2 className="text-[12px] tracking-[0.16em] text-[#785A32] uppercase">
-              {t('colHouse')}
-            </h2>
-            <ul className="space-y-2.5">
-              <li>
-                <Link
-                  href="/about"
-                  className="hover:text-[#171614] maat-transition"
-                >
-                  {t('about')}
                 </Link>
               </li>
               <li>
                 <Link
                   href="/policies"
-                  className="hover:text-[#171614] maat-transition"
+                  className="hover:text-gold maat-transition"
                 >
                   {t('policies')}
                 </Link>
@@ -79,7 +92,7 @@ export function SiteFooter({ locale }: { locale: Locale }) {
               <li>
                 <Link
                   href="/returns"
-                  className="hover:text-[#171614] maat-transition"
+                  className="hover:text-gold maat-transition"
                 >
                   {t('returns')}
                 </Link>
@@ -88,24 +101,25 @@ export function SiteFooter({ locale }: { locale: Locale }) {
           </div>
 
           {/* Column 3: Assistance */}
-          <div className="space-y-3">
-            <h2 className="text-[12px] tracking-[0.16em] text-[#785A32] uppercase">
+          <div className="space-y-4">
+            <h2
+              className={`text-[14px] text-gold font-normal ${
+                locale === 'en' ? 'uppercase tracking-[0.08em]' : ''
+              }`}
+            >
               {t('colHelp')}
             </h2>
             <ul className="space-y-2.5">
               <li>
                 <Link
                   href="/tracking"
-                  className="hover:text-[#171614] maat-transition"
+                  className="hover:text-gold maat-transition"
                 >
                   {t('tracking')}
                 </Link>
               </li>
               <li>
-                <Link
-                  href="/faq"
-                  className="hover:text-[#171614] maat-transition"
-                >
+                <Link href="/faq" className="hover:text-gold maat-transition">
                   {t('faq')}
                 </Link>
               </li>
@@ -113,16 +127,20 @@ export function SiteFooter({ locale }: { locale: Locale }) {
           </div>
 
           {/* Column 4: Contact & Legal Identity */}
-          <div className="space-y-3">
-            <h2 className="text-[12px] tracking-[0.16em] text-[#785A32] uppercase">
+          <div className="space-y-4">
+            <h2
+              className={`text-[14px] text-gold font-normal ${
+                locale === 'en' ? 'uppercase tracking-[0.08em]' : ''
+              }`}
+            >
               {t('colContact')}
             </h2>
-            <ul className="space-y-2 text-[13px]">
+            <ul className="space-y-2.5 text-[14px]">
               {settings.supportEmail && (
                 <li>
                   <a
                     href={`mailto:${settings.supportEmail}`}
-                    className="hover:text-[#171614] break-all"
+                    className="hover:text-gold maat-transition break-all"
                   >
                     {settings.supportEmail}
                   </a>
@@ -132,7 +150,7 @@ export function SiteFooter({ locale }: { locale: Locale }) {
                 <li dir="ltr" className="text-start">
                   <a
                     href={`tel:${settings.phone}`}
-                    className="hover:text-[#171614] tabular-nums"
+                    className="hover:text-gold maat-transition tabular-nums"
                   >
                     {settings.phone}
                   </a>
@@ -144,7 +162,7 @@ export function SiteFooter({ locale }: { locale: Locale }) {
                     href={`https://wa.me/${settings.whatsappNumber.replace(/\D/g, '')}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-[#785A32] hover:text-[#171614] underline"
+                    className="text-ivory border-b border-gold pb-0.5 hover:text-gold maat-transition"
                   >
                     {t('whatsapp')}
                   </a>
@@ -156,9 +174,9 @@ export function SiteFooter({ locale }: { locale: Locale }) {
           </div>
         </div>
 
-        <div className="border-t border-[rgba(23,22,20,0.14)] pt-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-[13px]">
-          <MaatMark locale={locale} size={24} />
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[#5A554C]">
+        <div className="border-t border-gold/40 pt-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-[14px]">
+          <MaatMark locale={locale} size={24} inverted />
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-ivory/75">
             <span>{legalIdentity}</span>
             {settings.commercialRegister && (
               <span className="tabular-nums">

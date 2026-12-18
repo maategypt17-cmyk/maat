@@ -22,31 +22,31 @@ export default function PoliciesPage() {
   ];
 
   return (
-    <div className="mx-auto max-w-[820px] px-4 sm:px-8 py-10 sm:py-16 space-y-12">
-      <h1 className="font-display text-[32px] font-normal text-[#171614] border-b border-[rgba(23,22,20,0.14)] pb-6">
+    <div className="mx-auto max-w-[840px] px-4 sm:px-8 py-14 sm:py-24 space-y-14">
+      <h1 className="font-display text-[34px] sm:text-[46px] font-normal text-green leading-[1.15] border-b border-line pb-8">
         {t('title')}
       </h1>
 
-      <div className="divide-y divide-[rgba(23,22,20,0.14)]">
+      <div className="divide-y divide-line">
         {sections.map((section) => (
-          <section key={section.title} className="py-8 space-y-2">
-            <h2 className="text-[17px] font-normal text-[#171614]">
+          <section key={section.title} className="py-9 space-y-3">
+            <h2 className="font-display text-[24px] font-normal text-green">
               {section.title}
             </h2>
-            <p className="text-[14px] leading-[1.8] text-[#5A554C]">
+            <p className="text-[16px] leading-[1.9] text-muted max-w-[60ch]">
               {section.body}
             </p>
           </section>
         ))}
       </div>
 
-      <section className="border-t border-[rgba(23,22,20,0.14)] pt-8 space-y-4">
-        <div className="space-y-1">
-          <h2 className="font-display text-[22px] font-normal text-[#171614]">
+      <section className="border-t border-gold/60 pt-10 space-y-5">
+        <div className="space-y-1.5">
+          <h2 className="font-display text-[28px] font-normal text-green">
             {t('deliveryTableTitle')}
           </h2>
           {settings.freeShippingThresholdEgp > 0 && (
-            <p className="text-[13px] text-[#785A32]" suppressHydrationWarning>
+            <p className="text-[14px] text-gold" suppressHydrationWarning>
               {t('freeAboveNote', {
                 amount: formatMoney(
                   settings.freeShippingThresholdEgp,
@@ -59,39 +59,39 @@ export default function PoliciesPage() {
           )}
         </div>
 
-        <div className="overflow-x-auto border border-[rgba(23,22,20,0.14)]">
-          <table className="w-full text-[13px]">
+        <div className="overflow-x-auto border-b border-line">
+          <table className="w-full text-[14px] border-collapse">
             <thead>
-              <tr className="border-b border-[rgba(23,22,20,0.14)] bg-[#EFEAE0]/60 text-[#5A554C]">
-                <th className="py-3 px-4 font-normal text-start">
+              <tr className="border-b border-gold/60 text-gold text-[13px]">
+                <th className="py-3.5 pe-4 font-normal text-start whitespace-nowrap">
                   {t('colDestination')}
                 </th>
-                <th className="py-3 px-4 font-normal text-start">
+                <th className="py-3.5 px-4 font-normal text-start whitespace-nowrap">
                   {t('colStandard')}
                 </th>
-                <th className="py-3 px-4 font-normal text-start">
+                <th className="py-3.5 px-4 font-normal text-start whitespace-nowrap">
                   {t('colExpress')}
                 </th>
-                <th className="py-3 px-4 font-normal text-start">
+                <th className="py-3.5 ps-4 font-normal text-start whitespace-nowrap">
                   {t('colWindow')}
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[rgba(23,22,20,0.1)]">
+            <tbody className="divide-y divide-line">
               {SHORTEST_MARKETS_FIRST.map((dest) => {
                 const standardFee = calculateShippingEgp(dest, 'standard');
                 const expressFee = calculateShippingEgp(dest, 'express');
                 const win = calculateDeliveryWindowDays(3, 6, dest, 'standard');
                 return (
                   <tr key={dest}>
-                    <td className="py-3 px-4 text-[#171614]">{tDest(dest)}</td>
-                    <td className="py-3 px-4 tabular-nums text-[#171614]" suppressHydrationWarning>
+                    <td className="py-4 pe-4 text-ink">{tDest(dest)}</td>
+                    <td className="py-4 px-4 tabular-nums text-green whitespace-nowrap" suppressHydrationWarning>
                       {formatMoney(standardFee, currency, locale, rates)}
                     </td>
-                    <td className="py-3 px-4 tabular-nums text-[#171614]" suppressHydrationWarning>
+                    <td className="py-4 px-4 tabular-nums text-green whitespace-nowrap" suppressHydrationWarning>
                       {formatMoney(expressFee, currency, locale, rates)}
                     </td>
-                    <td className="py-3 px-4 tabular-nums text-[#5A554C]">
+                    <td className="py-4 ps-4 tabular-nums text-muted whitespace-nowrap">
                       {t('daysRange', { min: win.minDays, max: win.maxDays })}
                     </td>
                   </tr>

@@ -107,14 +107,14 @@ export default function BagPage() {
 
   if (cart.length === 0) {
     return (
-      <div className="mx-auto max-w-[760px] px-4 sm:px-8 py-20 space-y-6">
-        <h1 className="font-display text-[28px] font-normal text-[#171614]">
+      <div className="mx-auto max-w-[760px] px-4 sm:px-8 py-24 space-y-6">
+        <h1 className="font-display text-[32px] sm:text-[40px] font-normal text-green leading-[1.15]">
           {t('emptyTitle')}
         </h1>
-        <p className="text-[15px] text-[#5A554C]">{t('emptyBody')}</p>
+        <p className="text-[16px] text-muted max-w-[60ch]">{t('emptyBody')}</p>
         <Link
           href="/collection"
-          className="inline-flex h-[52px] px-8 bg-[#171614] text-[#F6F2EA] text-[14px] items-center"
+          className="maat-btn-primary inline-flex px-8 text-[14px] items-center"
         >
           {t('browseCollection')}
         </Link>
@@ -123,15 +123,15 @@ export default function BagPage() {
   }
 
   return (
-    <div className="mx-auto max-w-[1040px] px-4 sm:px-8 py-10 sm:py-14 space-y-12">
-      <h1 className="font-display text-[32px] font-normal text-[#171614] border-b border-[rgba(23,22,20,0.14)] pb-6">
+    <div className="mx-auto max-w-[1160px] px-4 sm:px-8 py-12 sm:py-20 space-y-14">
+      <h1 className="font-display text-[34px] sm:text-[44px] font-normal text-green leading-[1.15] border-b border-line pb-6">
         {t('title')}
       </h1>
 
       {stockWarnings.length > 0 && (
         <div
           role="alert"
-          className="border border-[#8B2E2E] bg-[#EFEAE0] p-4 space-y-1 text-[13px] text-[#8B2E2E]"
+          className="border-t border-b border-gold py-4 space-y-1.5 text-[14px] text-ink"
         >
           {stockWarnings.map((w) => (
             <p key={w.key}>{w.message}</p>
@@ -140,17 +140,17 @@ export default function BagPage() {
       )}
 
       {isEgypt && threshold > 0 && (
-        <div className="space-y-2 border-b border-[rgba(23,22,20,0.12)] pb-5">
-          <p className="text-[13px] text-[#785A32]">
+        <div className="space-y-2.5 border-b border-line pb-6">
+          <p className="text-[14px] text-gold">
             {remainingForFree === 0
               ? t('freeShippingUnlocked')
               : t('freeShippingProgress', {
                   amount: formatMoney(remainingForFree, currency, locale, rates),
                 })}
           </p>
-          <div className="w-full h-1 bg-[#EFEAE0] overflow-hidden">
+          <div className="w-full h-px bg-line overflow-hidden">
             <div
-              className="h-full bg-[#785A32] maat-transition"
+              className="h-full bg-gold maat-transition"
               style={{ width: `${freeProgressPct}%` }}
             />
           </div>
@@ -158,7 +158,7 @@ export default function BagPage() {
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
-        <div className="lg:col-span-7 divide-y divide-[rgba(23,22,20,0.14)]">
+        <div className="lg:col-span-7 divide-y divide-line">
           {cart.map((item) => {
             const arrival = calculatePromisedDeliveryDate(
               item.deliveryMinDays,
@@ -170,29 +170,29 @@ export default function BagPage() {
             return (
               <div
                 key={`${item.productId}-${item.variantId}`}
-                className="py-6 flex gap-5"
+                className="py-7 flex gap-6"
               >
-                <div className="w-24 aspect-[4/5] bg-[#EFEAE0] shrink-0 overflow-hidden">
+                <div className="w-24 aspect-[3/4] bg-line/40 shrink-0 overflow-hidden">
                   <ResilientImage
                     src={item.image}
                     alt={item.title[locale]}
                     className="w-full h-full object-cover"
                   />
                 </div>
-                <div className="flex-1 space-y-2">
+                <div className="flex-1 space-y-2.5">
                   <div className="flex items-start justify-between gap-4">
                     <div>
                       <Link
                         href={`/collection/${item.slug}`}
-                        className="text-[16px] text-[#171614] hover:underline"
+                        className="font-display text-[20px] font-normal text-green hover:text-gold maat-transition"
                       >
                         {item.title[locale]}
                       </Link>
-                      <p className="text-[13px] text-[#5A554C]">
+                      <p className="text-[14px] text-muted mt-0.5">
                         {item.variantLabel[locale]}
                       </p>
                     </div>
-                    <p className="text-[15px] font-semibold text-[#171614] tabular-nums">
+                    <p className="text-[16px] text-green tabular-nums whitespace-nowrap">
                       {formatMoney(
                         item.unitPrice * item.qty,
                         currency,
@@ -202,14 +202,14 @@ export default function BagPage() {
                     </p>
                   </div>
 
-                  <p className="text-[13px] text-[#785A32]" suppressHydrationWarning>
+                  <p className="text-[13px] text-gold" suppressHydrationWarning>
                     {t('arrivesBy', {
                       date: formatArrivalDate(arrival, locale),
                     })}
                   </p>
 
                   <div className="flex items-center justify-between pt-2">
-                    <div className="h-11 border border-[rgba(23,22,20,0.2)] inline-flex items-center gap-4 px-3">
+                    <div className="h-11 border border-line inline-flex items-center gap-4 px-3">
                       <button
                         type="button"
                         aria-label={t('decreaseQty')}
@@ -220,11 +220,11 @@ export default function BagPage() {
                             item.qty - 1,
                           )
                         }
-                        className="w-8 h-8 cursor-pointer"
+                        className="w-8 h-8 text-green hover:text-gold maat-transition cursor-pointer"
                       >
                         −
                       </button>
-                      <span className="text-[13px] tabular-nums">
+                      <span className="text-[14px] text-ink tabular-nums">
                         {formatNumber(item.qty, locale)}
                       </span>
                       <button
@@ -237,7 +237,7 @@ export default function BagPage() {
                             item.qty + 1,
                           )
                         }
-                        className="w-8 h-8 cursor-pointer"
+                        className="w-8 h-8 text-green hover:text-gold maat-transition cursor-pointer"
                       >
                         +
                       </button>
@@ -248,7 +248,7 @@ export default function BagPage() {
                       onClick={() =>
                         removeFromCart(item.productId, item.variantId)
                       }
-                      className="min-h-[40px] text-[13px] text-[#5A554C] hover:text-[#171614] cursor-pointer"
+                      className="min-h-[40px] text-[14px] text-muted hover:text-gold maat-transition cursor-pointer"
                     >
                       {t('remove')}
                     </button>
@@ -259,15 +259,15 @@ export default function BagPage() {
           })}
         </div>
 
-        <div className="lg:col-span-5 border border-[rgba(23,22,20,0.14)] p-6 space-y-5">
-          <label className="block space-y-1.5 text-[13px]">
-            <span className="text-[#5A554C]">{t('destination')}</span>
+        <div className="lg:col-span-5 border-t border-gold pt-8 lg:pt-0 lg:border-t-0 lg:border-s lg:border-line lg:ps-10 space-y-6">
+          <label className="block space-y-2 text-[14px]">
+            <span className="text-muted">{t('destination')}</span>
             <select
               value={destination}
               onChange={(e) =>
                 setDestination(e.target.value as DestinationCountry)
               }
-              className="w-full h-11 px-3 bg-transparent border border-[rgba(23,22,20,0.22)] text-[#171614]"
+              className="maat-input bg-ivory text-ink"
             >
               {SHORTEST_MARKETS_FIRST.map((d) => (
                 <option key={d} value={d}>
@@ -277,35 +277,35 @@ export default function BagPage() {
             </select>
           </label>
 
-          <div className="space-y-3 border-t border-[rgba(23,22,20,0.14)] pt-4 text-[14px]">
-            <div className="flex justify-between">
-              <span className="text-[#5A554C]">{t('subtotal')}</span>
-              <span className="tabular-nums font-semibold">
+          <div className="space-y-3 border-t border-line pt-5 text-[15px]">
+            <div className="flex justify-between gap-4">
+              <span className="text-muted">{t('subtotal')}</span>
+              <span className="tabular-nums text-green whitespace-nowrap">
                 {formatMoney(subtotalEgp, currency, locale, rates)}
               </span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-[#5A554C]">{t('shipping')}</span>
-              <span className="tabular-nums">
+            <div className="flex justify-between gap-4">
+              <span className="text-muted">{t('shipping')}</span>
+              <span className="tabular-nums text-ink whitespace-nowrap">
                 {formatMoney(shippingEgp, currency, locale, rates)}
               </span>
             </div>
-            <p className="text-[13px] text-[#785A32]" suppressHydrationWarning>
+            <p className="text-[13px] text-gold" suppressHydrationWarning>
               {t('estimatedArrival', {
                 date: formatArrivalDate(bagEstimatedArrival, locale),
               })}
             </p>
-            <div className="flex justify-between border-t border-[rgba(23,22,20,0.14)] pt-3 text-[16px]">
-              <span>{t('total')}</span>
-              <span className="font-semibold tabular-nums">
+            <div className="flex justify-between gap-4 border-t border-line pt-4 text-[18px]">
+              <span className="text-green">{t('total')}</span>
+              <span className="text-green tabular-nums whitespace-nowrap">
                 {formatMoney(totalEgp, currency, locale, rates)}
               </span>
             </div>
           </div>
 
-          <p className="text-[12px] text-[#5A554C]">{t('settlementNote')}</p>
+          <p className="text-[13px] text-muted">{t('settlementNote')}</p>
           {currency !== 'EGP' && (
-            <p className="text-[12px] text-[#785A32]">
+            <p className="text-[13px] text-gold">
               {rateSource === 'live_fx'
                 ? t('rateSourceLive')
                 : t('rateSourceFallback')}
@@ -316,14 +316,14 @@ export default function BagPage() {
             <button
               type="button"
               disabled
-              className="w-full h-[52px] bg-[#171614] text-[#F6F2EA] text-[15px] opacity-40 cursor-not-allowed"
+              className="maat-btn-primary w-full text-[15px] opacity-40 cursor-not-allowed"
             >
               {t('proceedCheckout')}
             </button>
           ) : (
             <Link
               href="/checkout"
-              className="w-full h-[52px] bg-[#171614] text-[#F6F2EA] text-[15px] flex items-center justify-center maat-transition hover:opacity-90"
+              className="maat-btn-primary w-full text-[15px] flex items-center justify-center"
             >
               {t('proceedCheckout')}
             </Link>
@@ -334,27 +334,29 @@ export default function BagPage() {
       </div>
 
       {suggestions.length > 0 && (
-        <section className="border-t border-[rgba(23,22,20,0.14)] pt-12 space-y-6">
-          <h2 className="font-display text-[24px] font-normal text-[#171614]">
+        <section className="border-t border-line pt-16 space-y-8">
+          <h2 className="font-display text-[28px] sm:text-[32px] font-normal text-green">
             {t('completeTheLook')}
           </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-8">
             {suggestions.map((item) => (
               <Link
                 key={item.id}
                 href={`/collection/${item.slug}`}
-                className="group block space-y-2.5"
+                className="group block space-y-3"
               >
-                <div className="aspect-[4/5] bg-[#EFEAE0] overflow-hidden">
+                <div className="aspect-[3/4] bg-line/40 overflow-hidden">
                   <ResilientImage
                     src={item.images[0]}
                     alt={item.title[locale]}
                     sizes="(max-width: 640px) 100vw, 33vw"
-                    className="w-full h-full object-cover group-hover:opacity-95 maat-transition"
+                    className="w-full h-full object-cover maat-transition group-hover:brightness-[1.04]"
                   />
                 </div>
-                <p className="text-[15px] text-[#171614]">{item.title[locale]}</p>
-                <p className="text-[14px] font-semibold text-[#171614] tabular-nums">
+                <p className="font-display text-[18px] text-green">
+                  <span className="maat-product-name">{item.title[locale]}</span>
+                </p>
+                <p className="text-[15px] text-green tabular-nums whitespace-nowrap">
                   {formatMoney(item.priceEgp, currency, locale, rates)}
                 </p>
               </Link>
