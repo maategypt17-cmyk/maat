@@ -123,6 +123,7 @@ export default function DemandPage() {
         <p className="text-[16px] leading-[1.9] text-muted max-w-[60ch]">
           {t('subtitle')}
         </p>
+        <p className="text-[14px] text-gold">{t('responseTimeNote')}</p>
       </div>
 
       {createdId ? (

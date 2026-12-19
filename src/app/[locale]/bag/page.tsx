@@ -89,7 +89,14 @@ export default function BagPage() {
 
   const shippingEgp =
     cart.length > 0
-      ? calculateEffectiveShippingEgp(destination, shippingMethod, subtotalEgp, threshold)
+      ? calculateEffectiveShippingEgp(
+          destination,
+          shippingMethod,
+          subtotalEgp,
+          threshold,
+          settings.shippingRatesEgp,
+          settings.expressSurchargeEgp,
+        )
       : 0;
   const totalEgp = subtotalEgp + shippingEgp;
 
@@ -304,6 +311,9 @@ export default function BagPage() {
           </div>
 
           <p className="text-[13px] text-muted">{t('settlementNote')}</p>
+          <p className="text-[13px] text-ink border-s-2 border-gold ps-3">
+            {t('giftPackagingNote')}
+          </p>
           {currency !== 'EGP' && (
             <p className="text-[13px] text-gold">
               {rateSource === 'live_fx'
@@ -329,7 +339,41 @@ export default function BagPage() {
             </Link>
           )}
 
-          <WhatsAppButton label={t('whatsappHelp')} className="w-full" />
+          <div className="space-y-2.5">
+            <WhatsAppButton
+              label={t('whatsappHelp')}
+              message={
+                locale === 'ar'
+                  ? `مرحباً ماعت، أود الاستفسار عن حقيبتي: ${cart
+                      .map((i) => `${i.title.ar} (×${i.qty})`)
+                      .join('، ')} — الإجمالي التقديري: ${formatMoney(
+                      totalEgp,
+                      currency,
+                      locale,
+                      rates,
+                    )}`
+                  : `Hello MAAT, I have a question about my bag: ${cart
+                      .map((i) => `${i.title.en} (×${i.qty})`)
+                      .join(', ')} — Estimated total: ${formatMoney(
+                      totalEgp,
+                      currency,
+                      locale,
+                      rates,
+                    )}`
+              }
+              className="w-full"
+            />
+            {settings.supportEmail && (
+              <a
+                href={`mailto:${settings.supportEmail}?subject=${encodeURIComponent(
+                  locale === 'ar' ? 'استفسار عن حقيبة ماعت' : 'MAAT bag inquiry',
+                )}`}
+                className="w-full inline-flex min-h-[44px] items-center justify-center px-6 text-[14px] maat-btn-secondary"
+              >
+                {t('emailSupport')} · {settings.supportEmail}
+              </a>
+            )}
+          </div>
         </div>
       </div>
 

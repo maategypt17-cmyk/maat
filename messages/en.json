@@ -9,6 +9,7 @@
     "demand": "Request",
     "tracking": "Tracking",
     "about": "About",
+    "contact": "Contact",
     "bag": "Bag",
     "account": "Account",
     "language": "العربية",
@@ -26,7 +27,8 @@
     "allResults": "All results",
     "noQuickMatches": "No products match your search.",
     "primaryAria": "Primary navigation",
-    "mobileNavAria": "Mobile navigation"
+    "mobileNavAria": "Mobile navigation",
+    "deliveryPromiseBar": "Cairo & Giza 1–2 working days · Governorates 2–4 · Gulf 4–7 · Order before {hour}:00 Cairo time"
   },
   "auth": {
     "googleTitle": "Continue with Google",
@@ -191,7 +193,13 @@
     "trustLine2": "Cash on delivery inside Egypt or direct bank transfer",
     "trustLine3": "14-day return window in original unused condition",
     "decreaseQty": "Decrease quantity",
-    "increaseQty": "Increase quantity"
+    "increaseQty": "Increase quantity",
+    "emailSupport": "Email support",
+    "deliveredCostLabel": "Estimated delivered total",
+    "summaryArrivalLine": "Arrives by {date} ({days} working days, Cairo time)",
+    "summaryReturnLine": "14-day return window in original condition ·",
+    "giftPackagingNote": "Signature gift wrapping with a price-free gift invoice available via delivery notes.",
+    "completeTheLookTitle": "Complete the look"
   },
   "destinations": {
     "EG_CAIRO": "Egypt — Cairo & Giza",
@@ -223,7 +231,9 @@
     "whatsappHelp": "Message our Cairo desk on WhatsApp",
     "decreaseQty": "Decrease quantity",
     "increaseQty": "Increase quantity",
-    "estimatedArrival": "Estimated arrival {date}"
+    "estimatedArrival": "Estimated arrival {date}",
+    "emailSupport": "Email support",
+    "giftPackagingNote": "Need gift wrapping or a price-free gift invoice? Simply note it in delivery instructions at checkout."
   },
   "checkout": {
     "title": "Checkout",
@@ -273,7 +283,16 @@
     "cardGatewayTitle": "Complete Card Payment — {orderNumber}",
     "cardVerifySuccess": "Card payment gateway response verified.",
     "cardVerifyFailed": "Card payment was declined or not completed. Your order remains recorded awaiting payment.",
-    "rateLimitError": "Please wait {seconds}s before submitting again."
+    "rateLimitError": "Please wait {seconds}s before submitting again.",
+    "codOverLimitNote": "Cash on delivery is not available for orders over {max}. Please choose another payment method.",
+    "transferRefLabel": "Transfer reference number (optional)",
+    "transferRefPlaceholder": "e.g. 1234567890",
+    "transferReceiptLabel": "Transfer receipt screenshot (optional)",
+    "transferReceiptHint": "Attach your transfer receipt if available; the order will be saved as awaiting transfer confirmation.",
+    "transferReceiptRemove": "Remove receipt",
+    "transferReceiptTooLarge": "Receipt image is too large. Please choose a smaller image.",
+    "cutoffPromiseNote": "Orders placed before {hour}:00 Cairo time dispatch the same working day (Sunday to Thursday).",
+    "codRulesLink": "COD rules"
   },
   "confirmation": {
     "title": "Order recorded",
@@ -326,12 +345,14 @@
       "card_pending": "Awaiting card payment",
       "instapay_pending": "Awaiting InstaPay transfer confirmation",
       "wallet_pending": "Awaiting mobile wallet confirmation",
+      "awaiting_transfer_confirmation": "Awaiting transfer confirmation",
       "cod_pending": "Due on delivery"
     }
   },
   "demand": {
     "title": "Request a piece",
-    "subtitle": "Looking for a specific abaya, handbag, or beauty shade not listed yet? Share your request and we will review sourcing and pricing.",
+    "subtitle": "Looking for a specific abaya, handbag, or beauty shade not listed yet? Share your request and we will respond within 1 working day with sourcing and pricing.",
+    "responseTimeNote": "Your request is saved with a reference number and reviewed by our Cairo desk. We respond within 1 working day (Sunday to Thursday).",
     "requesterName": "Your name",
     "contactPhone": "Phone number",
     "objectTitle": "Item name or brief description",
@@ -353,7 +374,7 @@
     "submitting": "Saving request...",
     "successTitle": "Request recorded",
     "referenceNumberLabel": "Reference number",
-    "successBody": "Reference {id}. Our team will contact your phone once availability is reviewed.",
+    "successBody": "Your request is saved under reference {id}. We respond within 1 working day to the phone number provided (Sunday to Thursday, Cairo time).",
     "rateLimitError": "Too many requests sent from this device. Please wait {seconds}s before trying again.",
     "errorGeneric": "Unable to record your request right now. Please try again."
   },
@@ -400,7 +421,11 @@
     "colExpress": "Express",
     "colWindow": "Estimated Transit Window",
     "daysRange": "{min}–{max} working days",
-    "freeAboveNote": "Complimentary standard shipping inside Egypt on orders of {amount} or more."
+    "freeAboveNote": "Complimentary standard shipping inside Egypt on orders of {amount} or more.",
+    "codRulesTitle": "Cash on Delivery Rules (Egypt)",
+    "codRuleFee": "COD collection fee: {fee}.",
+    "codRuleCap": "Maximum order subtotal eligible for COD: {max} (higher orders settle via transfer or card when enabled).",
+    "codRuleRefused": "If a parcel is refused without a quality issue or sizing error, actual courier fees apply to re-dispatch or prepayment may be required for future orders."
   },
   "footer": {
     "colCollection": "Departments",
@@ -413,13 +438,33 @@
     "tracking": "Tracking",
     "demand": "Request",
     "faq": "FAQ",
+    "helpPage": "Help centre",
     "sizeGuide": "Size guide",
     "legalIdentityFallback": "MAAT Fashion & Beauty — Cairo",
     "commercialRegLabel": "CR",
     "taxIdLabel": "Tax ID",
     "admin": "Admin",
     "whatsapp": "WhatsApp",
+    "contactPage": "Contact page",
     "copyright": "MAAT · Cairo"
+  },
+  "contact": {
+    "title": "Contact Us",
+    "subtitle": "We are happy to help with sizing, beauty shades, or tracking an existing order.",
+    "directChannelsTitle": "Direct contact channels",
+    "channelsPendingNotice": "Direct contact details (email, phone, or WhatsApp) have not been configured in store settings yet. You can currently submit a custom request or track an order directly.",
+    "emailLabel": "Email",
+    "phoneLabel": "Phone",
+    "whatsappLabel": "WhatsApp",
+    "whatsappCta": "Message on WhatsApp",
+    "responseNote": "We review custom requests and inquiries within 1 working day (Sunday to Thursday, Cairo time).",
+    "demandLink": "Request a specific piece",
+    "helpLink": "Help centre",
+    "trackingLink": "Order tracking",
+    "locationLabel": "Location",
+    "locationFallback": "Cairo, Egypt",
+    "hoursLabel": "Working hours",
+    "legalLabel": "Legal identity"
   },
   "sizeGuide": {
     "title": "Size & Dimensions Guide",
@@ -468,5 +513,45 @@
     "collectionTitle": "Unable to load products right now. Try again.",
     "retry": "Try again",
     "backHome": "Return home"
+  },
+  "reviews": {
+    "sectionTitle": "Customer Reviews",
+    "verifiedBadge": "Verified purchase",
+    "verifiedCount": "{count} verified review(s)",
+    "writeReview": "Write a review",
+    "ratingLabel": "Rating (out of 5)",
+    "commentLabel": "Your experience with this piece",
+    "photoOptional": "Photo (optional)",
+    "removePhoto": "Remove photo",
+    "submitReview": "Submit review",
+    "submitting": "Submitting...",
+    "moderationNote": "Reviewed before publishing.",
+    "submittedNotice": "Review received and awaiting approval.",
+    "commentTooShort": "Please write at least 5 characters.",
+    "photoTooLarge": "Photo is too large. Please choose a smaller image.",
+    "submitError": "Could not submit review right now. Please try again."
+  },
+  "help": {
+    "title": "Help Centre",
+    "subtitle": "Everything essential in one scroll: delivery windows, payment & COD rules, returns, sizing, and custom requests.",
+    "deliveryHeading": "Delivery & Cairo Working Days",
+    "deliverySummary": "Arrival dates are calculated in Egyptian working days (Sunday to Thursday) in Cairo time. Orders placed before {hour}:00 dispatch the same working day.",
+    "paymentHeading": "Payment Methods & COD Rules",
+    "codRuleFee": "Cash on delivery collection fee inside Egypt: {fee}.",
+    "codRuleCap": "Maximum order subtotal eligible for COD: {max}.",
+    "codRuleRefused": "If a parcel is refused without a quality defect or order error, prepayment may be requested for future orders.",
+    "transferMethodLine": "{method}: transfer to {handle} with optional reference number and receipt upload at checkout.",
+    "cardMethodLine": "Bank card payments processed via Paymob secure checkout.",
+    "returnsHeading": "Returns & Exchanges",
+    "returnsSummary": "Returns and exchanges are accepted within 14 calendar days of delivery for unused items in original sealed packaging.",
+    "returnsLink": "Start a return request",
+    "policiesLink": "Read full policies",
+    "sizingHeading": "Sizing & Gift Packaging",
+    "sizingSummary": "Complete size charts are available for abayas, lingerie, bags, and jewelry. Gift wrapping with a price-free invoice is available upon note at checkout.",
+    "sizeGuideLink": "Open size guide",
+    "demandHeading": "Request a Specific Piece",
+    "demandSummary": "Looking for a silhouette or shade not currently listed? We review requests and respond within 1 working day.",
+    "demandCta": "Request a piece",
+    "contactCta": "Contact page"
   }
 }

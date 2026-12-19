@@ -58,7 +58,7 @@ function LocaleSwitchLink({
 export function SiteHeader({ locale }: { locale: Locale }) {
   const t = useTranslations('nav');
   const pathname = usePathname();
-  const { currency, setCurrency, bagCount } = useStore();
+  const { currency, setCurrency, bagCount, settings } = useStore();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -85,7 +85,9 @@ export function SiteHeader({ locale }: { locale: Locale }) {
         const fashion = items.filter(
           (p) =>
             !LEGACY_HOMEWARE_SLUGS.has(p.slug) &&
-            !p.images.some((img) => img.startsWith('/edition/')),
+            !p.images.some((img) => img.startsWith('/edition/')) &&
+            Number.isFinite(p.priceEgp) &&
+            p.priceEgp > 0,
         );
         setCatalogue(fashion.length > 0 ? fashion : SIX_DEPARTMENTS_CATALOG);
       })
@@ -121,6 +123,7 @@ export function SiteHeader({ locale }: { locale: Locale }) {
     { href: '/demand', label: t('demand') },
     { href: '/tracking', label: t('tracking') },
     { href: '/about', label: t('about') },
+    { href: '/contact', label: t('contact') },
   ];
 
   const isNavActive = (href: string) =>
@@ -136,6 +139,13 @@ export function SiteHeader({ locale }: { locale: Locale }) {
       </a>
 
       <header className="sticky top-0 w-full border-b border-gold bg-ivory z-30">
+        <div className="w-full bg-green-deep text-ivory/90 text-[12px] py-1.5 px-3 text-center tracking-[0.02em]">
+          <p className="mx-auto max-w-[1280px] truncate tabular-nums">
+            {t('deliveryPromiseBar', {
+              hour: formatNumber(settings.orderCutoffHourCairo ?? 15, locale),
+            })}
+          </p>
+        </div>
         <div
           className={`mx-auto max-w-[1280px] px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4 maat-transition ${
             scrolled ? 'min-h-[56px]' : 'min-h-[68px]'

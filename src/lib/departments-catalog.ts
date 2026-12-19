@@ -107,7 +107,7 @@ export const SIX_DEPARTMENTS_CATALOG: Product[] = [
     origin: 'Cairo, Egypt',
     weightGrams: 620,
     priceEgp: 3650,
-    images: ['/fashion/abayas-1.jpg', '/fashion/abayas-2.jpg', '/fashion/abayas-3.jpg'],
+    images: ['/fashion/abayas-1.jpg'],
     variants: [
       { id: 'ab-iv-52', labelAr: 'عاجي — 52', labelEn: 'Ivory — 52', size: '52', color: 'Ivory', stock: 7, sku: 'MAAT-AB-101-52' },
       { id: 'ab-iv-54', labelAr: 'عاجي — 54', labelEn: 'Ivory — 54', size: '54', color: 'Ivory', stock: 9, sku: 'MAAT-AB-101-54' },
@@ -142,7 +142,7 @@ export const SIX_DEPARTMENTS_CATALOG: Product[] = [
     origin: 'Cairo, Egypt',
     weightGrams: 710,
     priceEgp: 4250,
-    images: ['/fashion/abayas-2.jpg', '/fashion/abayas-4.jpg', '/fashion/abayas-1.jpg'],
+    images: ['/fashion/abayas-2.jpg'],
     variants: [
       { id: 'ab-rw-54', labelAr: 'خشب الورد — 54', labelEn: 'Rosewood — 54', size: '54', color: 'Rosewood', stock: 5, sku: 'MAAT-AB-102-54' },
       { id: 'ab-rw-56', labelAr: 'خشب الورد — 56', labelEn: 'Rosewood — 56', size: '56', color: 'Rosewood', stock: 8, sku: 'MAAT-AB-102-56' },
@@ -176,7 +176,7 @@ export const SIX_DEPARTMENTS_CATALOG: Product[] = [
     origin: 'Cairo, Egypt',
     weightGrams: 540,
     priceEgp: 2950,
-    images: ['/fashion/abayas-3.jpg', '/fashion/abayas-1.jpg', '/fashion/abayas-2.jpg'],
+    images: ['/fashion/abayas-3.jpg'],
     variants: [
       { id: 'ab-ch-52', labelAr: 'شامبانيا — 52', labelEn: 'Champagne — 52', size: '52', color: 'Champagne', stock: 10, sku: 'MAAT-AB-103-52' },
       { id: 'ab-ch-54', labelAr: 'شامبانيا — 54', labelEn: 'Champagne — 54', size: '54', color: 'Champagne', stock: 7, sku: 'MAAT-AB-103-54' },
@@ -210,7 +210,7 @@ export const SIX_DEPARTMENTS_CATALOG: Product[] = [
     origin: 'Cairo, Egypt',
     weightGrams: 680,
     priceEgp: 3980,
-    images: ['/fashion/abayas-4.jpg', '/fashion/abayas-2.jpg', '/fashion/abayas-3.jpg'],
+    images: ['/fashion/abayas-4.jpg'],
     variants: [
       { id: 'ab-cp-54', labelAr: 'رمادي فحمي — 54', labelEn: 'Charcoal — 54', size: '54', color: 'Charcoal', stock: 6, sku: 'MAAT-AB-104-54' },
       { id: 'ab-cp-56', labelAr: 'رمادي فحمي — 56', labelEn: 'Charcoal — 56', size: '56', color: 'Charcoal', stock: 5, sku: 'MAAT-AB-104-56' },
@@ -246,7 +246,7 @@ export const SIX_DEPARTMENTS_CATALOG: Product[] = [
     origin: 'Cairo, Egypt',
     weightGrams: 220,
     priceEgp: 2450,
-    images: ['/fashion/lingerie-1.jpg', '/fashion/lingerie-2.jpg', '/fashion/lingerie-3.jpg'],
+    images: ['/fashion/lingerie-1.jpg'],
     variants: [
       { id: 'lg-sl-s', labelAr: 'شامبانيا — S', labelEn: 'Champagne — S', size: 'S', color: 'Champagne', stock: 8, sku: 'MAAT-LG-201-S' },
       { id: 'lg-sl-m', labelAr: 'شامبانيا — M', labelEn: 'Champagne — M', size: 'M', color: 'Champagne', stock: 10, sku: 'MAAT-LG-201-M' },
@@ -280,7 +280,7 @@ export const SIX_DEPARTMENTS_CATALOG: Product[] = [
     origin: 'Cairo, Egypt',
     weightGrams: 310,
     priceEgp: 2850,
-    images: ['/fashion/lingerie-2.jpg', '/fashion/lingerie-4.jpg', '/fashion/lingerie-1.jpg'],
+    images: ['/fashion/lingerie-2.jpg'],
     variants: [
       { id: 'lg-rb-s', labelAr: 'خشب الورد — S', labelEn: 'Rosewood — S', size: 'S', color: 'Rosewood', stock: 6, sku: 'MAAT-LG-202-S' },
       { id: 'lg-rb-m', labelAr: 'خشب الورد — M', labelEn: 'Rosewood — M', size: 'M', color: 'Rosewood', stock: 9, sku: 'MAAT-LG-202-M' },
@@ -314,7 +314,7 @@ export const SIX_DEPARTMENTS_CATALOG: Product[] = [
     origin: 'Cairo, Egypt',
     weightGrams: 460,
     priceEgp: 4400,
-    images: ['/fashion/lingerie-3.jpg', '/fashion/lingerie-1.jpg', '/fashion/lingerie-2.jpg'],
+    images: ['/fashion/lingerie-3.jpg'],
     variants: [
       { id: 'lg-st-s', labelAr: 'عاجي — S', labelEn: 'Ivory — S', size: 'S', color: 'Ivory', stock: 5, sku: 'MAAT-LG-203-S' },
       { id: 'lg-st-m', labelAr: 'عاجي — M', labelEn: 'Ivory — M', size: 'M', color: 'Ivory', stock: 8, sku: 'MAAT-LG-203-M' },
@@ -348,7 +348,7 @@ export const SIX_DEPARTMENTS_CATALOG: Product[] = [
     origin: 'Cairo, Egypt',
     weightGrams: 190,
     priceEgp: 1750,
-    images: ['/fashion/lingerie-4.jpg', '/fashion/lingerie-3.jpg', '/fashion/lingerie-1.jpg'],
+    images: ['/fashion/lingerie-4.jpg'],
     variants: [
       { id: 'lg-ch-s', labelAr: 'وردي هادئ — S', labelEn: 'Blush — S', size: 'S', color: 'Blush', stock: 12, sku: 'MAAT-LG-204-S' },
       { id: 'lg-ch-m', labelAr: 'وردي هادئ — M', labelEn: 'Blush — M', size: 'M', color: 'Blush', stock: 9, sku: 'MAAT-LG-204-M' },
@@ -384,7 +384,7 @@ export const SIX_DEPARTMENTS_CATALOG: Product[] = [
     origin: 'Egypt',
     weightGrams: 135,
     priceEgp: 1150,
-    images: ['/fashion/skincare-1.jpg', '/fashion/skincare-2.jpg', '/fashion/skincare-3.jpg'],
+    images: ['/fashion/skincare-1.jpg'],
     variants: [
       { id: 'sk-sr-30', labelAr: '30 مل', labelEn: '30 ml', size: '30 ml', color: 'Standard', stock: 18, sku: 'MAAT-SK-301-30' },
       { id: 'sk-sr-50', labelAr: '50 مل', labelEn: '50 ml', size: '50 ml', color: 'Standard', stock: 10, sku: 'MAAT-SK-301-50' },
@@ -417,7 +417,7 @@ export const SIX_DEPARTMENTS_CATALOG: Product[] = [
     origin: 'Egypt',
     weightGrams: 180,
     priceEgp: 980,
-    images: ['/fashion/skincare-2.jpg', '/fashion/skincare-4.jpg', '/fashion/skincare-1.jpg'],
+    images: ['/fashion/skincare-2.jpg'],
     variants: [
       { id: 'sk-cr-50', labelAr: '50 مل', labelEn: '50 ml', size: '50 ml', color: 'Standard', stock: 14, sku: 'MAAT-SK-302-50' },
     ],
@@ -449,7 +449,7 @@ export const SIX_DEPARTMENTS_CATALOG: Product[] = [
     origin: 'Egypt',
     weightGrams: 195,
     priceEgp: 720,
-    images: ['/fashion/skincare-3.jpg', '/fashion/skincare-1.jpg', '/fashion/skincare-2.jpg'],
+    images: ['/fashion/skincare-3.jpg'],
     variants: [
       { id: 'sk-ms-100', labelAr: '100 مل', labelEn: '100 ml', size: '100 ml', color: 'Rosewater', stock: 22, sku: 'MAAT-SK-303-100' },
     ],
@@ -481,7 +481,7 @@ export const SIX_DEPARTMENTS_CATALOG: Product[] = [
     origin: 'Egypt',
     weightGrams: 490,
     priceEgp: 2490,
-    images: ['/fashion/skincare-4.jpg', '/fashion/skincare-1.jpg', '/fashion/skincare-3.jpg'],
+    images: ['/fashion/skincare-4.jpg'],
     variants: [
       { id: 'sk-tr-std', labelAr: 'المجموعة الكاملة (3 قطع)', labelEn: 'Full 3-Piece Set', size: 'Set', color: 'Standard', stock: 12, sku: 'MAAT-SK-304-SET' },
     ],
@@ -515,7 +515,7 @@ export const SIX_DEPARTMENTS_CATALOG: Product[] = [
     origin: 'Egypt',
     weightGrams: 95,
     priceEgp: 1180,
-    images: ['/fashion/makeup-1.jpg', '/fashion/makeup-2.jpg', '/fashion/makeup-3.jpg'],
+    images: ['/fashion/makeup-1.jpg'],
     variants: [
       { id: 'mk-lp-rw', labelAr: 'خشب الورد 02', labelEn: 'Rosewood 02', size: '3.8 g', color: 'Rosewood', stock: 16, sku: 'MAAT-MK-401-RW' },
       { id: 'mk-lp-nd', labelAr: 'نيود دافئ 01', labelEn: 'Warm Nude 01', size: '3.8 g', color: 'Warm Nude', stock: 14, sku: 'MAAT-MK-401-ND' },
@@ -548,7 +548,7 @@ export const SIX_DEPARTMENTS_CATALOG: Product[] = [
     origin: 'Egypt',
     weightGrams: 85,
     priceEgp: 890,
-    images: ['/fashion/makeup-2.jpg', '/fashion/makeup-4.jpg', '/fashion/makeup-1.jpg'],
+    images: ['/fashion/makeup-2.jpg'],
     variants: [
       { id: 'mk-bl-rs', labelAr: 'وردي ناعم', labelEn: 'Soft Rose', size: '8 g', color: 'Soft Rose', stock: 15, sku: 'MAAT-MK-402-RS' },
       { id: 'mk-bl-ph', labelAr: 'خوخي دافئ', labelEn: 'Warm Peach', size: '8 g', color: 'Warm Peach', stock: 11, sku: 'MAAT-MK-402-PH' },
@@ -581,7 +581,7 @@ export const SIX_DEPARTMENTS_CATALOG: Product[] = [
     origin: 'Egypt',
     weightGrams: 140,
     priceEgp: 1320,
-    images: ['/fashion/makeup-3.jpg', '/fashion/makeup-1.jpg', '/fashion/makeup-2.jpg'],
+    images: ['/fashion/makeup-3.jpg'],
     variants: [
       { id: 'mk-hl-ch', labelAr: 'درجات الشامبانيا', labelEn: 'Champagne Edit', size: '16 g', color: 'Champagne', stock: 12, sku: 'MAAT-MK-403-CH' },
     ],
@@ -613,7 +613,7 @@ export const SIX_DEPARTMENTS_CATALOG: Product[] = [
     origin: 'Egypt',
     weightGrams: 65,
     priceEgp: 540,
-    images: ['/fashion/makeup-4.jpg', '/fashion/makeup-3.jpg', '/fashion/makeup-2.jpg'],
+    images: ['/fashion/makeup-4.jpg'],
     variants: [
       { id: 'mk-br-std', labelAr: 'خشب طبيعي / روزوود', labelEn: 'Birch / Rosewood', size: 'Standard', color: 'Rosewood', stock: 25, sku: 'MAAT-MK-404-STD' },
     ],
@@ -647,7 +647,7 @@ export const SIX_DEPARTMENTS_CATALOG: Product[] = [
     origin: 'Cairo, Egypt',
     weightGrams: 35,
     priceEgp: 1450,
-    images: ['/fashion/accessories-1.jpg', '/fashion/accessories-2.jpg', '/fashion/accessories-3.jpg'],
+    images: ['/fashion/accessories-1.jpg'],
     variants: [
       { id: 'ac-nk-gld', labelAr: 'ذهبي 18 قيراط', labelEn: '18k Gold', size: '42-47 cm', color: 'Gold', stock: 12, sku: 'MAAT-AC-501-GLD' },
     ],
@@ -679,7 +679,7 @@ export const SIX_DEPARTMENTS_CATALOG: Product[] = [
     origin: 'Cairo, Egypt',
     weightGrams: 75,
     priceEgp: 1280,
-    images: ['/fashion/accessories-2.jpg', '/fashion/accessories-4.jpg', '/fashion/accessories-1.jpg'],
+    images: ['/fashion/accessories-2.jpg'],
     variants: [
       { id: 'ac-sc-tp', labelAr: 'تـوب دافئ', labelEn: 'Warm Taupe', size: '90×90 cm', color: 'Taupe', stock: 14, sku: 'MAAT-AC-502-TP' },
       { id: 'ac-sc-iv', labelAr: 'عاجي', labelEn: 'Ivory', size: '90×90 cm', color: 'Ivory', stock: 10, sku: 'MAAT-AC-502-IV' },
@@ -712,7 +712,7 @@ export const SIX_DEPARTMENTS_CATALOG: Product[] = [
     origin: 'Cairo, Egypt',
     weightGrams: 18,
     priceEgp: 790,
-    images: ['/fashion/accessories-3.jpg', '/fashion/accessories-1.jpg', '/fashion/accessories-2.jpg'],
+    images: ['/fashion/accessories-3.jpg'],
     variants: [
       { id: 'ac-er-gld', labelAr: 'ذهبي مصقول', labelEn: 'Polished Gold', size: '2.2 cm', color: 'Gold', stock: 20, sku: 'MAAT-AC-503-GLD' },
     ],
@@ -744,7 +744,7 @@ export const SIX_DEPARTMENTS_CATALOG: Product[] = [
     origin: 'Cairo, Egypt',
     weightGrams: 28,
     priceEgp: 950,
-    images: ['/fashion/accessories-4.jpg', '/fashion/accessories-1.jpg', '/fashion/accessories-3.jpg'],
+    images: ['/fashion/accessories-4.jpg'],
     variants: [
       { id: 'ac-cf-gld', labelAr: 'ذهبي ناعم', labelEn: 'Gold', size: 'Adjustable', color: 'Gold', stock: 16, sku: 'MAAT-AC-504-GLD' },
     ],
@@ -778,7 +778,7 @@ export const SIX_DEPARTMENTS_CATALOG: Product[] = [
     origin: 'Cairo, Egypt',
     weightGrams: 540,
     priceEgp: 3850,
-    images: ['/fashion/bags-1.jpg', '/fashion/bags-2.jpg', '/fashion/bags-3.jpg'],
+    images: ['/fashion/bags-1.jpg'],
     variants: [
       { id: 'bg-mn-tp', labelAr: 'تـوب دافئ', labelEn: 'Warm Taupe', size: 'Mini', color: 'Taupe', stock: 8, sku: 'MAAT-BG-601-TP' },
       { id: 'bg-mn-rw', labelAr: 'خشب الورد', labelEn: 'Rosewood', size: 'Mini', color: 'Rosewood', stock: 6, sku: 'MAAT-BG-601-RW' },
@@ -811,7 +811,7 @@ export const SIX_DEPARTMENTS_CATALOG: Product[] = [
     origin: 'Cairo, Egypt',
     weightGrams: 780,
     priceEgp: 4950,
-    images: ['/fashion/bags-2.jpg', '/fashion/bags-4.jpg', '/fashion/bags-1.jpg'],
+    images: ['/fashion/bags-2.jpg'],
     variants: [
       { id: 'bg-tt-rw', labelAr: 'خشب الورد', labelEn: 'Rosewood', size: 'Medium', color: 'Rosewood', stock: 7, sku: 'MAAT-BG-602-RW' },
       { id: 'bg-tt-bk', labelAr: 'أسود', labelEn: 'Black', size: 'Medium', color: 'Black', stock: 5, sku: 'MAAT-BG-602-BK' },
@@ -844,7 +844,7 @@ export const SIX_DEPARTMENTS_CATALOG: Product[] = [
     origin: 'Cairo, Egypt',
     weightGrams: 610,
     priceEgp: 4150,
-    images: ['/fashion/bags-3.jpg', '/fashion/bags-1.jpg', '/fashion/bags-2.jpg'],
+    images: ['/fashion/bags-3.jpg'],
     variants: [
       { id: 'bg-sh-tp', labelAr: 'تـوب دافئ', labelEn: 'Warm Taupe', size: 'Medium', color: 'Taupe', stock: 9, sku: 'MAAT-BG-603-TP' },
     ],
@@ -876,7 +876,7 @@ export const SIX_DEPARTMENTS_CATALOG: Product[] = [
     origin: 'Cairo, Egypt',
     weightGrams: 390,
     priceEgp: 2990,
-    images: ['/fashion/bags-4.jpg', '/fashion/bags-2.jpg', '/fashion/bags-3.jpg'],
+    images: ['/fashion/bags-4.jpg'],
     variants: [
       { id: 'bg-cl-rw', labelAr: 'خشب الورد', labelEn: 'Rosewood', size: 'Evening', color: 'Rosewood', stock: 10, sku: 'MAAT-BG-604-RW' },
       { id: 'bg-cl-tp', labelAr: 'تـوب دافئ', labelEn: 'Warm Taupe', size: 'Evening', color: 'Taupe', stock: 8, sku: 'MAAT-BG-604-TP' },

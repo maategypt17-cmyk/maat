@@ -36,7 +36,9 @@ function filterFashionProducts(items: Product[]): Product[] {
   return items.filter(
     (p) =>
       !LEGACY_HOMEWARE_SLUGS.has(p.slug) &&
-      !p.images.some((img) => img.startsWith('/edition/')),
+      !p.images.some((img) => img.startsWith('/edition/')) &&
+      Number.isFinite(p.priceEgp) &&
+      p.priceEgp > 0,
   );
 }
 

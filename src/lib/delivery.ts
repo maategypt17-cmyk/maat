@@ -195,10 +195,21 @@ export function formatFullDate(isoOrDate: string | Date, locale: Locale): string
 export function calculateShippingEgp(
   destination: DestinationCountry,
   shippingMethod: ShippingMethod = 'standard',
+  ratesOverride?: Partial<Record<DestinationCountry, number>>,
+  expressOverride?: Partial<Record<DestinationCountry, number>>,
 ): number {
-  const base = DESTINATION_SHIPPING_EGP[destination] ?? 110;
+  const overrideBase = ratesOverride?.[destination];
+  const base =
+    typeof overrideBase === 'number' && Number.isFinite(overrideBase) && overrideBase >= 0
+      ? overrideBase
+      : (DESTINATION_SHIPPING_EGP[destination] ?? 110);
   if (shippingMethod === 'express') {
-    return base + (EXPRESS_SURCHARGE_EGP[destination] ?? 95);
+    const overrideExpress = expressOverride?.[destination];
+    const surcharge =
+      typeof overrideExpress === 'number' && Number.isFinite(overrideExpress) && overrideExpress >= 0
+        ? overrideExpress
+        : (EXPRESS_SURCHARGE_EGP[destination] ?? 95);
+    return base + surcharge;
   }
   return base;
 }
@@ -208,6 +219,8 @@ export function calculateEffectiveShippingEgp(
   shippingMethod: ShippingMethod,
   subtotalEgp: number,
   freeShippingThresholdEgp: number,
+  ratesOverride?: Partial<Record<DestinationCountry, number>>,
+  expressOverride?: Partial<Record<DestinationCountry, number>>,
 ): number {
   if (
     destination.startsWith('EG') &&
@@ -217,7 +230,12 @@ export function calculateEffectiveShippingEgp(
   ) {
     return 0;
   }
-  return calculateShippingEgp(destination, shippingMethod);
+  return calculateShippingEgp(
+    destination,
+    shippingMethod,
+    ratesOverride,
+    expressOverride,
+  );
 }
 
 export function isCodEligible(destination: DestinationCountry): boolean {

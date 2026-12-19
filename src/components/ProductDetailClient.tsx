@@ -11,6 +11,7 @@ import {
   RateLimitExceededError,
   adminListAllProducts,
   getLiveProductBySlug,
+  listApprovedProductReviews,
   listLiveProducts,
   submitDemandRequest,
 } from '@/lib/store-service';
@@ -24,7 +25,12 @@ import {
   calculateShippingEgp,
   formatArrivalDate,
 } from '@/lib/delivery';
-import type { DestinationCountry, Product, ProductVariant } from '@/types/maat';
+import type {
+  DestinationCountry,
+  Product,
+  ProductVariant,
+  VerifiedReview,
+} from '@/types/maat';
 
 const LEGACY_HOMEWARE_SLUGS = new Set([
   'siwa-limestone-vessel',
@@ -43,8 +49,14 @@ function isLegacyProduct(p: Product | null): boolean {
   );
 }
 
+function hasValidPrice(p: Product | null): boolean {
+  return Boolean(p && Number.isFinite(p.priceEgp) && p.priceEgp > 0);
+}
+
 function getFashionRelated(target: Product, pool: Product[]): Product[] {
-  const cleanPool = pool.filter((p) => !isLegacyProduct(p) && p.id !== target.id);
+  const cleanPool = pool.filter(
+    (p) => !isLegacyProduct(p) && hasValidPrice(p) && p.id !== target.id,
+  );
   const sameCategory = cleanPool.filter((p) => p.category === target.category);
   const others = cleanPool.filter((p) => p.category !== target.category);
   return [...sameCategory, ...others].slice(0, 4);
@@ -62,16 +74,17 @@ export function ProductDetailClient({
   const t = useTranslations('product');
   const tHome = useTranslations('home');
   const tDest = useTranslations('destinations');
+  const tRev = useTranslations('reviews');
   const {
     locale,
     currency,
-    currencyReady,
     rates,
     destination,
     setDestination,
     addToCart,
     user,
     authReady,
+    settings,
   } = useStore();
 
   const decodedInitialSlug = (() => {
@@ -83,7 +96,7 @@ export function ProductDetailClient({
   })();
 
   const resolvedInitial = (() => {
-    if (initialProduct && !isLegacyProduct(initialProduct)) {
+    if (initialProduct && !isLegacyProduct(initialProduct) && hasValidPrice(initialProduct)) {
       return initialProduct;
     }
     return (
@@ -122,6 +135,21 @@ export function ProductDetailClient({
   const [restockBusy, setRestockBusy] = useState(false);
   const [restockSaved, setRestockSaved] = useState(false);
   const [restockError, setRestockError] = useState('');
+  const [approvedReviews, setApprovedReviews] = useState<VerifiedReview[]>([]);
+
+  useEffect(() => {
+    if (!product?.id) {
+      setApprovedReviews([]);
+      return;
+    }
+    let cancelled = false;
+    void listApprovedProductReviews(product.id).then((list) => {
+      if (!cancelled) setApprovedReviews(list);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [product?.id]);
 
   const isAdmin =
     Boolean(user) &&
@@ -297,20 +325,23 @@ export function ProductDetailClient({
   const desktopThumbs = images.slice(0, 5);
   const activeDesktopImg = images[activeImageIdx] ?? images[0] ?? '';
 
-  const arrivalDate = today
-    ? calculatePromisedDeliveryDate(
-        product.deliveryMinDays,
-        product.deliveryMaxDays,
-        destination,
-        today,
-      )
-    : null;
+  const arrivalDate = calculatePromisedDeliveryDate(
+    product.deliveryMinDays,
+    product.deliveryMaxDays,
+    destination,
+    today ?? new Date(),
+  );
   const windowDays = calculateDeliveryWindowDays(
     product.deliveryMinDays,
     product.deliveryMaxDays,
     destination,
   );
-  const shippingEgp = calculateShippingEgp(destination);
+  const shippingEgp = calculateShippingEgp(
+    destination,
+    'standard',
+    settings.shippingRatesEgp,
+    settings.expressSurchargeEgp,
+  );
 
   const handleCarouselScroll = () => {
     const el = mobileCarouselRef.current;
@@ -700,6 +731,31 @@ export function ProductDetailClient({
             </div>
           )}
 
+          {/* PRE-CTA SUMMARY: Delivered cost, arrival date, 14-day return */}
+          <div className="border-t border-b border-gold/50 py-4 space-y-1.5 text-[14px]">
+            <div className="flex items-baseline justify-between gap-4">
+              <span className="text-muted">{t('deliveredCostLabel')}</span>
+              <span className="text-green tabular-nums whitespace-nowrap" suppressHydrationWarning>
+                {formatMoney(product.priceEgp + shippingEgp, currency, locale, rates)}
+              </span>
+            </div>
+            <p className="text-muted tabular-nums" suppressHydrationWarning>
+              {t('summaryArrivalLine', {
+                date: formatArrivalDate(arrivalDate, locale),
+                days: `${formatNumber(windowDays.minDays, locale)}–${formatNumber(windowDays.maxDays, locale)}`,
+              })}
+            </p>
+            <p className="text-muted">
+              {t('summaryReturnLine')}{' '}
+              <Link
+                href="/returns"
+                className="text-green border-b border-green hover:text-gold hover:border-gold maat-transition"
+              >
+                {t('returnsTitle')}
+              </Link>
+            </p>
+          </div>
+
           {/* OUT OF STOCK RESTOCK EMAIL FORM OR PRIMARY CTA */}
           {outOfStock ? (
             <div className="border-t border-b border-line py-6 space-y-4">
@@ -752,16 +808,33 @@ export function ProductDetailClient({
             </button>
           )}
 
-          {/* 3-LINE QUIET TRUST BLOCK */}
+          {/* 3-LINE QUIET TRUST BLOCK + GIFT PACKAGING NOTE */}
           <ul className="space-y-2 text-[14px] text-muted border-t border-line pt-5">
             <li>· {t('trustLine1')}</li>
             <li>· {t('trustLine2')}</li>
             <li>· {t('trustLine3')}</li>
+            <li className="text-ink pt-1">· {t('giftPackagingNote')}</li>
           </ul>
-          <WhatsAppButton
-            message={`${product.title[locale]} (${product.slug})`}
-            className="w-full"
-          />
+          <div className="space-y-2.5">
+            <WhatsAppButton
+              message={
+                locale === 'ar'
+                  ? `مرحباً ماعت، أود الاستفسار عن: ${product.title.ar} — ${formatMoney(product.priceEgp, currency, locale, rates)} (${product.slug})`
+                  : `Hello MAAT, I would like to ask about: ${product.title.en} — ${formatMoney(product.priceEgp, currency, locale, rates)} (${product.slug})`
+              }
+              className="w-full"
+            />
+            {settings.supportEmail && (
+              <a
+                href={`mailto:${settings.supportEmail}?subject=${encodeURIComponent(
+                  `${product.title[locale]} (${product.slug})`,
+                )}`}
+                className="w-full inline-flex min-h-[44px] items-center justify-center px-6 text-[14px] maat-btn-secondary"
+              >
+                {t('emailSupport')} · {settings.supportEmail}
+              </a>
+            )}
+          </div>
 
           {/* 5 ORDERED ACCORDION SECTIONS */}
           <div className="border-t border-line divide-y divide-line">
@@ -840,14 +913,10 @@ export function ProductDetailClient({
                 <span className="text-gold text-[18px]">+</span>
               </summary>
               <div className="pt-4 space-y-2.5 text-[15px] leading-[1.9] text-muted">
-                <p>
+                <p suppressHydrationWarning>
                   {t('shippingEstimate', {
-                    amount: currencyReady
-                      ? formatMoney(shippingEgp, currency, locale, rates)
-                      : '—',
-                    date: arrivalDate
-                      ? formatArrivalDate(arrivalDate, locale)
-                      : '—',
+                    amount: formatMoney(shippingEgp, currency, locale, rates),
+                    date: formatArrivalDate(arrivalDate, locale),
                     days: `${formatNumber(windowDays.minDays, locale)}–${formatNumber(
                       windowDays.maxDays,
                       locale,
@@ -868,6 +937,110 @@ export function ProductDetailClient({
           </div>
         </div>
       </div>
+
+      {/* VERIFIED REVIEWS — shown only when at least 1 approved review exists */}
+      {approvedReviews.length > 0 && (
+        <section className="px-4 sm:px-0 border-t border-line pt-14 space-y-8">
+          <div className="flex flex-wrap items-baseline justify-between gap-4">
+            <h2 className="font-display text-[28px] lg:text-[32px] font-normal text-green">
+              {tRev('sectionTitle')}
+            </h2>
+            <p className="text-[15px] text-green tabular-nums">
+              {formatNumber(
+                Math.round(
+                  (approvedReviews.reduce((s, r) => s + r.rating, 0) /
+                    approvedReviews.length) *
+                    10,
+                ) / 10,
+                locale,
+              )}{' '}
+              / {formatNumber(5, locale)} ·{' '}
+              <span className="text-muted">
+                {tRev('verifiedCount', {
+                  count: formatNumber(approvedReviews.length, locale),
+                })}
+              </span>
+            </p>
+          </div>
+          <div className="divide-y divide-line border-t border-b border-line">
+            {approvedReviews.map((rev) => (
+              <article key={rev.id} className="py-6 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-3 text-[14px]">
+                  <div className="flex items-center gap-3">
+                    <span className="text-green font-normal">{rev.authorName}</span>
+                    <span className="text-[12px] text-gold border-b border-gold pb-0.5">
+                      {tRev('verifiedBadge')}
+                    </span>
+                  </div>
+                  <span className="text-green tabular-nums">
+                    {'★'.repeat(rev.rating)}
+                    {'☆'.repeat(Math.max(0, 5 - rev.rating))}
+                  </span>
+                </div>
+                <p className="text-[15px] leading-[1.9] text-ink max-w-[65ch]">
+                  {rev.comment}
+                </p>
+                {rev.photoDataUrl && (
+                  <img
+                    src={rev.photoDataUrl}
+                    alt={rev.authorName}
+                    className="w-24 h-28 object-cover border border-line"
+                  />
+                )}
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* CURATED COMPLETE THE LOOK — complementary items from other categories */}
+      {(() => {
+        const usedCats = new Set<string>([product.category]);
+        const lookItems: Product[] = [];
+        for (const cand of SIX_DEPARTMENTS_CATALOG) {
+          if (cand.id === product.id || usedCats.has(cand.category)) continue;
+          if (!hasValidPrice(cand)) continue;
+          usedCats.add(cand.category);
+          lookItems.push(cand);
+          if (lookItems.length >= 3) break;
+        }
+        if (lookItems.length === 0) return null;
+        return (
+          <section className="px-4 sm:px-0 border-t border-line pt-14 lg:pt-20 space-y-8">
+            <h2 className="font-display text-[28px] lg:text-[34px] font-normal text-green">
+              {t('completeTheLookTitle')}
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-8 gap-y-10">
+              {lookItems.map((item) => (
+                <Link
+                  key={item.id}
+                  href={`/collection/${item.slug}`}
+                  className="group block space-y-3"
+                >
+                  <div className="aspect-[3/4] w-full bg-line/40 overflow-hidden">
+                    <ResilientImage
+                      src={item.images[0]}
+                      alt={item.title[locale]}
+                      sizes="(max-width: 640px) 100vw, 33vw"
+                      className="w-full h-full object-cover maat-transition group-hover:brightness-[1.04]"
+                    />
+                  </div>
+                  <div className="space-y-1 pt-1">
+                    <h3 className="font-display text-[18px] font-normal text-green">
+                      <span className="maat-product-name">
+                        {item.title[locale]}
+                      </span>
+                    </h3>
+                    <p className="text-[15px] text-green whitespace-nowrap tabular-nums">
+                      <Money amountEgp={item.priceEgp} />
+                    </p>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </section>
+        );
+      })()}
 
       {/* RELATED PRODUCTS (UP TO 4) */}
       {related.length > 0 && (

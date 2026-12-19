@@ -136,12 +136,34 @@ service cloud.firestore {
         : 35;
     }
 
-    function baseShipping(dest) {
+    function defaultBaseShipping(dest) {
       return dest == 'EG_CAIRO' ? 75 : (dest == 'EG_OTHER' ? 110 : (dest == 'AE' ? 450 : (dest == 'SA' ? 490 : 850)));
     }
 
-    function expressSurcharge(dest) {
+    function baseShipping(dest) {
+      return exists(/databases/$(database)/documents/settings/store)
+        && get(/databases/$(database)/documents/settings/store).data.keys().hasAny(['shippingRatesEgp'])
+        && get(/databases/$(database)/documents/settings/store).data.shippingRatesEgp is map
+        && get(/databases/$(database)/documents/settings/store).data.shippingRatesEgp.keys().hasAny([dest])
+        && get(/databases/$(database)/documents/settings/store).data.shippingRatesEgp[dest] is number
+        && get(/databases/$(database)/documents/settings/store).data.shippingRatesEgp[dest] >= 0
+        ? get(/databases/$(database)/documents/settings/store).data.shippingRatesEgp[dest]
+        : defaultBaseShipping(dest);
+    }
+
+    function defaultExpressSurcharge(dest) {
       return dest == 'EG_CAIRO' ? 80 : (dest == 'EG_OTHER' ? 95 : (dest == 'AE' ? 180 : (dest == 'SA' ? 180 : 260)));
+    }
+
+    function expressSurcharge(dest) {
+      return exists(/databases/$(database)/documents/settings/store)
+        && get(/databases/$(database)/documents/settings/store).data.keys().hasAny(['expressSurchargeEgp'])
+        && get(/databases/$(database)/documents/settings/store).data.expressSurchargeEgp is map
+        && get(/databases/$(database)/documents/settings/store).data.expressSurchargeEgp.keys().hasAny([dest])
+        && get(/databases/$(database)/documents/settings/store).data.expressSurchargeEgp[dest] is number
+        && get(/databases/$(database)/documents/settings/store).data.expressSurchargeEgp[dest] >= 0
+        ? get(/databases/$(database)/documents/settings/store).data.expressSurchargeEgp[dest]
+        : defaultExpressSurcharge(dest);
     }
 
     function expectedShipping(dest, method, subtotal) {
@@ -202,6 +224,7 @@ service cloud.firestore {
       && data.keys().hasOnly([
         'orderNumber', 'trackingToken', 'createdAt', 'locale', 'currency', 'items',
         'subtotal', 'shipping', 'codFee', 'total', 'paymentMethod', 'paymentStatus',
+        'transferReceipt', 'transferRef',
         'customer', 'promisedDeliveryDate', 'status', 'idempotencyKey',
         'supplierOrderIds', 'tracking', 'costSnapshot',
         'destinationCountry', 'displayCurrency', 'displayTotal',
@@ -216,7 +239,16 @@ service cloud.firestore {
       && data.shippingMethod in ['standard', 'express']
       && data.paymentMethod in ['cod', 'card', 'instapay', 'wallet']
       && (data.paymentMethod != 'cod' || data.destinationCountry in ['EG_CAIRO', 'EG_OTHER'])
-      && data.paymentStatus == 'pending'
+      && (
+        data.paymentStatus == 'pending'
+        || (
+          data.paymentStatus == 'awaiting_transfer_confirmation'
+          && data.paymentMethod in ['instapay', 'wallet']
+          && (data.keys().hasAny(['transferReceipt']) || data.keys().hasAny(['transferRef']))
+        )
+      )
+      && (!data.keys().hasAny(['transferRef']) || (data.transferRef is string && data.transferRef.size() >= 1 && data.transferRef.size() <= 120))
+      && (!data.keys().hasAny(['transferReceipt']) || (data.transferReceipt is string && data.transferReceipt.size() <= 80000 && data.transferReceipt.matches('^data:image/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$')))
       && data.status == 'placed'
       && data.idempotencyKey is string && data.idempotencyKey.size() >= 8 && data.idempotencyKey.size() <= 128
       && data.items is list && data.items.size() >= 1 && data.items.size() <= 8
@@ -323,6 +355,33 @@ service cloud.firestore {
       && data.createdAt == request.time;
     }
 
+    function isValidReviewCreate(data) {
+      return data.keys().hasAll([
+        'orderId', 'orderNumber', 'productId', 'variantId', 'customerId',
+        'authorName', 'rating', 'comment', 'verifiedPurchase', 'status', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'orderId', 'orderNumber', 'productId', 'variantId', 'customerId',
+        'authorName', 'rating', 'comment', 'photoDataUrl', 'verifiedPurchase', 'status', 'createdAt'
+      ])
+      && isSignedIn()
+      && data.customerId == request.auth.uid
+      && isValidId(data.orderId)
+      && data.orderNumber is string && data.orderNumber.size() >= 6 && data.orderNumber.size() <= 40
+      && isValidId(data.productId)
+      && data.variantId is string && data.variantId.size() >= 1 && data.variantId.size() <= 128
+      && data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 80
+      && data.rating is int && data.rating >= 1 && data.rating <= 5
+      && data.comment is string && data.comment.size() >= 5 && data.comment.size() <= 1200
+      && (!data.keys().hasAny(['photoDataUrl']) || (data.photoDataUrl is string && data.photoDataUrl.size() <= 80000 && data.photoDataUrl.matches('^data:image/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$')))
+      && data.verifiedPurchase == true
+      && data.status == 'pending'
+      && data.createdAt == request.time
+      && exists(/databases/$(database)/documents/orders/$(data.orderId))
+      && get(/databases/$(database)/documents/orders/$(data.orderId)).data.customerId == request.auth.uid
+      && get(/databases/$(database)/documents/orders/$(data.orderId)).data.status == 'delivered';
+    }
+
     // Default deny catch-all
     match /{document=**} {
       allow read, write: if false;
@@ -411,6 +470,17 @@ service cloud.firestore {
       allow get, list, delete: if isAdmin();
       allow create: if isValidId(subId) && isValidNewsletterCreate(incoming());
       allow update: if false;
+    }
+
+    // Purchase-verified customer reviews: only approved reviews readable publicly; delivered order owners create pending; admin moderates
+    match /reviews/{reviewId} {
+      allow get, list: if existing().status == 'approved' || isAdmin();
+      allow create: if isValidId(reviewId) && isValidReviewCreate(incoming());
+      allow update: if isAdmin()
+        && isValidId(reviewId)
+        && incoming().status in ['pending', 'approved', 'rejected']
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'moderatedAt']);
+      allow delete: if isAdmin() && isValidId(reviewId);
     }
 
     // Public storefront settings doc vs admin-only back-office settings

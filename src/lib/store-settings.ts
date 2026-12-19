@@ -14,6 +14,22 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   taxId: '',
   freeShippingThresholdEgp: 3500,
   codFeeEgp: 35,
+  codMaxOrderEgp: 15000,
+  orderCutoffHourCairo: 15,
+  shippingRatesEgp: {
+    EG_CAIRO: 75,
+    EG_OTHER: 110,
+    AE: 450,
+    SA: 490,
+    INTL: 850,
+  },
+  expressSurchargeEgp: {
+    EG_CAIRO: 80,
+    EG_OTHER: 95,
+    AE: 180,
+    SA: 180,
+    INTL: 260,
+  },
   instaPayHandle: '',
   walletNumber: '',
 };

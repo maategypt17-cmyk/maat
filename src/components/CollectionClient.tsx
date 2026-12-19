@@ -37,7 +37,9 @@ function filterFashionProducts(items: Product[]): Product[] {
   return items.filter(
     (p) =>
       !LEGACY_HOMEWARE_SLUGS.has(p.slug) &&
-      !p.images.some((img) => img.startsWith('/edition/')),
+      !p.images.some((img) => img.startsWith('/edition/')) &&
+      Number.isFinite(p.priceEgp) &&
+      p.priceEgp > 0,
   );
 }
 
@@ -56,12 +58,12 @@ export function CollectionClient({
   const {
     locale,
     currency,
-    currencyReady,
     rates,
     destination,
     setDestination,
     user,
     authReady,
+    settings,
   } = useStore();
 
   const [products, setProducts] = useState<Product[]>(() => {
@@ -431,9 +433,17 @@ export function CollectionClient({
                   {SHORTEST_MARKETS_FIRST.map((d) => (
                     <option key={d} value={d} className="bg-ivory text-ink">
                       {tDest(d)}
-                      {currencyReady
-                        ? ` (${formatMoney(calculateShippingEgp(d), currency, locale, rates)})`
-                        : ''}
+                      {` (${formatMoney(
+                        calculateShippingEgp(
+                          d,
+                          'standard',
+                          settings.shippingRatesEgp,
+                          settings.expressSurchargeEgp,
+                        ),
+                        currency,
+                        locale,
+                        rates,
+                      )})`}
                     </option>
                   ))}
                 </select>

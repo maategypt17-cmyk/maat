@@ -111,6 +111,11 @@ export function SiteFooter({ locale }: { locale: Locale }) {
             </h2>
             <ul className="space-y-2.5">
               <li>
+                <Link href="/help" className="hover:text-gold maat-transition">
+                  {t('helpPage')}
+                </Link>
+              </li>
+              <li>
                 <Link
                   href="/tracking"
                   className="hover:text-gold maat-transition"
@@ -136,6 +141,14 @@ export function SiteFooter({ locale }: { locale: Locale }) {
               {t('colContact')}
             </h2>
             <ul className="space-y-2.5 text-[14px]">
+              <li>
+                <Link
+                  href="/contact"
+                  className="hover:text-gold maat-transition"
+                >
+                  {t('contactPage')}
+                </Link>
+              </li>
               {settings.supportEmail && (
                 <li>
                   <a

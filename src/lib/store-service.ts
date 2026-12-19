@@ -47,6 +47,7 @@ import type {
   StoreSettings,
   Supplier,
   SupplierRule,
+  VerifiedReview,
 } from '@/types/maat';
 
 function serializeTimestamp(value: unknown): string {
@@ -129,9 +130,9 @@ export async function listLiveProducts(): Promise<Product[]> {
       limit(48),
     );
     const snap = await getDocs(q);
-    const items = snap.docs.map((d) =>
-      mapProductDoc(d.id, d.data() as Record<string, unknown>),
-    );
+    const items = snap.docs
+      .map((d) => mapProductDoc(d.id, d.data() as Record<string, unknown>))
+      .filter((p) => Number.isFinite(p.priceEgp) && p.priceEgp > 0);
     return mergeWithFirstEdition(items);
   } catch (error) {
     console.warn('Firestore live product query failed:', error);
@@ -153,6 +154,7 @@ export async function getLiveProductBySlug(
     if (snap.empty) return null;
     const d = snap.docs[0];
     const mapped = mapProductDoc(d.id, d.data() as Record<string, unknown>);
+    if (!Number.isFinite(mapped.priceEgp) || mapped.priceEgp <= 0) return null;
     const [enriched] = mergeWithFirstEdition([mapped]);
     return enriched ?? mapped;
   } catch (error) {
@@ -198,6 +200,8 @@ export interface PlaceOrderInput {
   items: CartItem[];
   customer: OrderCustomer;
   paymentMethod: 'cod' | 'card' | 'instapay' | 'wallet';
+  transferReceipt?: string;
+  transferRef?: string;
   customerId?: string;
   freeShippingThresholdEgp?: number;
   codFeeOverride?: number;
@@ -288,18 +292,31 @@ export async function createOrderAtomic(
         }
       }
 
-      const computed = computeAuthoritativeOrderAmounts({
-        items: input.items.map((i) => ({
+      const authoritativeItems = input.items.map((i) => {
+        const prod = productsById.get(i.productId);
+        if (!prod || !Number.isFinite(prod.priceEgp) || prod.priceEgp <= 0) {
+          throw new CheckoutIntegrityError(
+            'product_unavailable',
+            `Product ${i.productId} is unavailable or missing a price`,
+          );
+        }
+        return {
           productId: i.productId,
           variantId: i.variantId,
           qty: i.qty,
-          unitPriceEgp: i.unitPrice,
-        })),
+          unitPriceEgp: prod.priceEgp,
+        };
+      });
+
+      const computed = computeAuthoritativeOrderAmounts({
+        items: authoritativeItems,
         destinationCountry: input.destinationCountry,
         shippingMethod,
         paymentMethod: input.paymentMethod,
         freeShippingThresholdEgp: storeSettings.freeShippingThresholdEgp ?? 3500,
         codFeeOverrideEgp: storeSettings.codFeeEgp ?? 35,
+        shippingRatesEgp: storeSettings.shippingRatesEgp,
+        expressSurchargeEgp: storeSettings.expressSurchargeEgp,
       });
 
       const requestedByProductVariant = new Map<string, number>();
@@ -343,7 +360,11 @@ export async function createOrderAtomic(
       );
       const promisedDeliveryDate = promisedDate.toISOString();
 
-      const orderDocPayload = {
+      const hasTransferProof =
+        (input.paymentMethod === 'instapay' || input.paymentMethod === 'wallet') &&
+        Boolean(input.transferReceipt?.trim() || input.transferRef?.trim());
+
+      const orderDocPayload: Record<string, unknown> = {
         orderNumber,
         trackingToken,
         createdAt: serverTimestamp(),
@@ -355,18 +376,20 @@ export async function createOrderAtomic(
         shippingMethod,
         phoneLast4,
         customerId: input.customerId ?? null,
-        items: input.items.map((i) => ({
+        items: authoritativeItems.map((i) => ({
           productId: i.productId,
           variantId: i.variantId,
           qty: i.qty,
-          unitPrice: i.unitPrice,
+          unitPrice: i.unitPriceEgp,
         })),
         subtotal: computed.subtotal,
         shipping: computed.shipping,
         codFee: computed.codFee,
         total: computed.total,
         paymentMethod: input.paymentMethod,
-        paymentStatus: 'pending',
+        paymentStatus: hasTransferProof
+          ? 'awaiting_transfer_confirmation'
+          : 'pending',
         customer: customerPayload,
         promisedDeliveryDate,
         status: 'placed',
@@ -387,18 +410,35 @@ export async function createOrderAtomic(
           codFeeEgp: computed.codFee,
         },
       };
+      if (hasTransferProof && input.transferRef?.trim()) {
+        orderDocPayload.transferRef = input.transferRef.trim().slice(0, 120);
+      }
+      if (
+        hasTransferProof &&
+        input.transferReceipt &&
+        input.transferReceipt.startsWith('data:image/')
+      ) {
+        orderDocPayload.transferReceipt = input.transferReceipt;
+      }
+
+      const initialPaymentStatus = hasTransferProof
+        ? 'awaiting_transfer_confirmation'
+        : 'pending';
+      const carrierName = input.destinationCountry.startsWith('EG')
+        ? 'Bosta'
+        : 'Courier';
 
       const trackingPayload: OrderTrackingProjection = {
         orderNumber,
         orderId,
         trackingToken,
         status: 'placed',
-        paymentStatus: 'pending',
+        paymentStatus: initialPaymentStatus,
         paymentMethod: input.paymentMethod,
         promisedDeliveryDate,
         destinationCountry: input.destinationCountry,
         shippingMethod,
-        carrier: orderDocPayload.tracking.carrier,
+        carrier: carrierName,
         trackingNumber: '',
         trackingUrl: '',
         createdAt: nowIso,
@@ -425,7 +465,7 @@ export async function createOrderAtomic(
         trackingToken,
         promisedDeliveryDate,
         totalEgp: computed.total,
-        paymentStatus: 'pending',
+        paymentStatus: initialPaymentStatus,
       };
     });
 
@@ -725,6 +765,14 @@ export async function adminListOrders(): Promise<Order[]> {
         paymentMethod:
           (data.paymentMethod as Order['paymentMethod']) ?? 'cod',
         paymentStatus: String(data.paymentStatus ?? 'pending'),
+        transferReceipt:
+          typeof data.transferReceipt === 'string' && data.transferReceipt.length > 0
+            ? data.transferReceipt
+            : undefined,
+        transferRef:
+          typeof data.transferRef === 'string' && data.transferRef.length > 0
+            ? data.transferRef
+            : undefined,
         customer,
         promisedDeliveryDate: String(data.promisedDeliveryDate ?? ''),
         status: (data.status as OrderStatus) ?? 'placed',
@@ -1268,6 +1316,14 @@ export async function listCustomerOrders(uid: string): Promise<Order[]> {
         paymentMethod:
           (data.paymentMethod as Order['paymentMethod']) ?? 'cod',
         paymentStatus: String(data.paymentStatus ?? 'pending'),
+        transferReceipt:
+          typeof data.transferReceipt === 'string' && data.transferReceipt.length > 0
+            ? data.transferReceipt
+            : undefined,
+        transferRef:
+          typeof data.transferRef === 'string' && data.transferRef.length > 0
+            ? data.transferRef
+            : undefined,
         customer,
         promisedDeliveryDate: String(data.promisedDeliveryDate ?? ''),
         status: (data.status as OrderStatus) ?? 'placed',
@@ -1341,6 +1397,28 @@ export async function adminGetStoreSettings(): Promise<StoreSettings> {
         typeof d.codFeeEgp === 'number'
           ? d.codFeeEgp
           : DEFAULT_STORE_SETTINGS.codFeeEgp,
+      codMaxOrderEgp:
+        typeof d.codMaxOrderEgp === 'number' && d.codMaxOrderEgp >= 0
+          ? d.codMaxOrderEgp
+          : DEFAULT_STORE_SETTINGS.codMaxOrderEgp,
+      orderCutoffHourCairo:
+        typeof d.orderCutoffHourCairo === 'number' &&
+        d.orderCutoffHourCairo >= 0 &&
+        d.orderCutoffHourCairo <= 23
+          ? d.orderCutoffHourCairo
+          : DEFAULT_STORE_SETTINGS.orderCutoffHourCairo,
+      shippingRatesEgp: {
+        ...DEFAULT_STORE_SETTINGS.shippingRatesEgp!,
+        ...((d.shippingRatesEgp && typeof d.shippingRatesEgp === 'object'
+          ? d.shippingRatesEgp
+          : {}) as Partial<Record<DestinationCountry, number>>),
+      },
+      expressSurchargeEgp: {
+        ...DEFAULT_STORE_SETTINGS.expressSurchargeEgp!,
+        ...((d.expressSurchargeEgp && typeof d.expressSurchargeEgp === 'object'
+          ? d.expressSurchargeEgp
+          : {}) as Partial<Record<DestinationCountry, number>>),
+      },
       instaPayHandle: String(d.instaPayHandle ?? DEFAULT_STORE_SETTINGS.instaPayHandle),
       walletNumber: String(d.walletNumber ?? DEFAULT_STORE_SETTINGS.walletNumber),
     };
@@ -1357,10 +1435,134 @@ export async function adminSaveStoreSettings(
       ...settings,
       freeShippingThresholdEgp: Number(settings.freeShippingThresholdEgp) || 0,
       codFeeEgp: Number(settings.codFeeEgp) || 0,
+      codMaxOrderEgp: Number(settings.codMaxOrderEgp ?? 15000) || 0,
+      orderCutoffHourCairo: Math.max(
+        0,
+        Math.min(23, Math.round(Number(settings.orderCutoffHourCairo ?? 15) || 15)),
+      ),
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, 'settings/store');
+  }
+}
+
+function mapVerifiedReviewDoc(
+  id: string,
+  data: Record<string, unknown>,
+): VerifiedReview {
+  const statusRaw = String(data.status ?? 'pending');
+  const status: VerifiedReview['status'] =
+    statusRaw === 'approved' || statusRaw === 'rejected'
+      ? statusRaw
+      : 'pending';
+  return {
+    id,
+    orderId: String(data.orderId ?? ''),
+    orderNumber: String(data.orderNumber ?? ''),
+    productId: String(data.productId ?? ''),
+    variantId: String(data.variantId ?? ''),
+    customerId: String(data.customerId ?? ''),
+    authorName: String(data.authorName ?? ''),
+    rating: Math.max(1, Math.min(5, Math.round(Number(data.rating ?? 5)))),
+    comment: String(data.comment ?? ''),
+    photoDataUrl:
+      typeof data.photoDataUrl === 'string' && data.photoDataUrl.length > 0
+        ? data.photoDataUrl
+        : undefined,
+    verifiedPurchase: true,
+    status,
+    createdAt: serializeTimestamp(data.createdAt),
+  };
+}
+
+export async function submitVerifiedReview(params: {
+  orderId: string;
+  orderNumber: string;
+  productId: string;
+  variantId: string;
+  customerId: string;
+  authorName: string;
+  rating: number;
+  comment: string;
+  photoDataUrl?: string;
+}): Promise<string> {
+  const reviewId = `${params.orderId}_${params.productId}_${params.variantId}`
+    .replace(/[^a-zA-Z0-9_-]/g, '')
+    .slice(0, 180);
+  const payload: Record<string, unknown> = {
+    orderId: params.orderId,
+    orderNumber: params.orderNumber,
+    productId: params.productId,
+    variantId: params.variantId,
+    customerId: params.customerId,
+    authorName: params.authorName.trim().slice(0, 80),
+    rating: Math.max(1, Math.min(5, Math.round(params.rating))),
+    comment: params.comment.trim().slice(0, 1200),
+    verifiedPurchase: true,
+    status: 'pending',
+    createdAt: serverTimestamp(),
+  };
+  if (params.photoDataUrl && params.photoDataUrl.startsWith('data:image/')) {
+    payload.photoDataUrl = params.photoDataUrl;
+  }
+  try {
+    await setDoc(doc(db, 'reviews', reviewId), payload);
+    return reviewId;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `reviews/${reviewId}`);
+  }
+}
+
+export async function listApprovedProductReviews(
+  productId: string,
+): Promise<VerifiedReview[]> {
+  try {
+    const q = query(
+      collection(db, 'reviews'),
+      where('productId', '==', productId),
+      where('status', '==', 'approved'),
+      orderBy('createdAt', 'desc'),
+      limit(50),
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) =>
+      mapVerifiedReviewDoc(d.id, d.data() as Record<string, unknown>),
+    );
+  } catch (error) {
+    console.warn('Could not load approved reviews:', error);
+    return [];
+  }
+}
+
+export async function adminListReviews(): Promise<VerifiedReview[]> {
+  try {
+    const q = query(
+      collection(db, 'reviews'),
+      orderBy('createdAt', 'desc'),
+      limit(150),
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) =>
+      mapVerifiedReviewDoc(d.id, d.data() as Record<string, unknown>),
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'reviews');
+  }
+}
+
+export async function adminUpdateReviewStatus(
+  reviewId: string,
+  status: 'pending' | 'approved' | 'rejected',
+): Promise<void> {
+  try {
+    await setDoc(
+      doc(db, 'reviews', reviewId),
+      { status, moderatedAt: serverTimestamp() },
+      { merge: true },
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `reviews/${reviewId}`);
   }
 }
 

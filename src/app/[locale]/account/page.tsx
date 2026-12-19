@@ -19,6 +19,7 @@ import {
   saveCustomerAddress,
   deleteCustomerAddress,
   listCustomerOrders,
+  submitVerifiedReview,
   type CustomerAddress,
 } from '@/lib/store-service';
 import { formatMoney, formatNumber } from '@/lib/currency';
@@ -31,6 +32,7 @@ export default function AccountPage() {
   const tAuth = useTranslations('auth');
   const tDest = useTranslations('destinations');
   const tTrack = useTranslations('tracking');
+  const tRev = useTranslations('reviews');
   const { locale, currency, rates } = useStore();
 
   const [user, setUser] = useState<User | null>(null);
@@ -65,6 +67,15 @@ export default function AccountPage() {
   const [addrGov, setAddrGov] = useState<DestinationCountry>('EG_CAIRO');
   const [addrIsDefault, setAddrIsDefault] = useState(false);
   const [, startTransition] = useTransition();
+
+  // Verified review state (delivered orders only)
+  const [activeReviewKey, setActiveReviewKey] = useState<string | null>(null);
+  const [reviewRating, setReviewRating] = useState<number>(5);
+  const [reviewComment, setReviewComment] = useState<string>('');
+  const [reviewPhoto, setReviewPhoto] = useState<string>('');
+  const [reviewBusy, setReviewBusy] = useState(false);
+  const [reviewError, setReviewError] = useState('');
+  const [submittedReviews, setSubmittedReviews] = useState<Record<string, boolean>>({});
 
   // Handle email link sign-in on mount
   useEffect(() => {
@@ -218,6 +229,84 @@ export default function AccountPage() {
       setAddresses(updated);
     } catch (err) {
       console.error(err);
+    }
+  };
+
+  const handleReviewPhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setReviewError('');
+    const file = e.target.files?.[0];
+    if (!file) {
+      setReviewPhoto('');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxSide = 480;
+        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        ctx.drawImage(img, 0, 0, w, h);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.65);
+        if (dataUrl.length > 72000) {
+          const smaller = canvas.toDataURL('image/jpeg', 0.42);
+          if (smaller.length > 72000) {
+            setReviewError(tRev('photoTooLarge'));
+            return;
+          }
+          setReviewPhoto(smaller);
+          return;
+        }
+        setReviewPhoto(dataUrl);
+      };
+      img.src = String(reader.result ?? '');
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSubmitReview = async (
+    e: React.FormEvent,
+    order: Order,
+    productId: string,
+    variantId: string,
+  ) => {
+    e.preventDefault();
+    if (!user || reviewBusy) return;
+    const key = `${order.id}_${productId}_${variantId}`;
+    if (reviewComment.trim().length < 5) {
+      setReviewError(tRev('commentTooShort'));
+      return;
+    }
+    setReviewBusy(true);
+    setReviewError('');
+    try {
+      await submitVerifiedReview({
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        productId,
+        variantId,
+        customerId: user.uid,
+        authorName: nameInput || order.customer.name || user.displayName || 'Customer',
+        rating: reviewRating,
+        comment: reviewComment.trim(),
+        photoDataUrl: reviewPhoto || undefined,
+      });
+      setSubmittedReviews((prev) => ({ ...prev, [key]: true }));
+      setActiveReviewKey(null);
+      setReviewComment('');
+      setReviewPhoto('');
+      setReviewRating(5);
+    } catch (err) {
+      console.error(err);
+      setReviewError(tRev('submitError'));
+    } finally {
+      setReviewBusy(false);
     }
   };
 
@@ -537,6 +626,114 @@ export default function AccountPage() {
                 <p className="text-muted">
                   {ord.customer.name} · {ord.customer.address}, {ord.customer.city} ({ord.customer.phone})
                 </p>
+                {ord.status === 'delivered' && ord.items.length > 0 && (
+                  <div className="pt-3 border-t border-line/60 space-y-3">
+                    {ord.items.map((item) => {
+                      const itemKey = `${ord.id}_${item.productId}_${item.variantId}`;
+                      const done = Boolean(submittedReviews[itemKey]);
+                      const isOpen = activeReviewKey === itemKey;
+                      return (
+                        <div key={itemKey} className="space-y-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
+                            <span className="text-ink">
+                              {item.productId} ({item.variantId}) × {formatNumber(item.qty, locale)}
+                            </span>
+                            {done ? (
+                              <span className="text-gold">{tRev('submittedNotice')}</span>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setActiveReviewKey(isOpen ? null : itemKey);
+                                  setReviewError('');
+                                }}
+                                className="text-green border-b border-green hover:text-gold hover:border-gold maat-transition cursor-pointer"
+                              >
+                                {isOpen ? t('cancel') : tRev('writeReview')}
+                              </button>
+                            )}
+                          </div>
+                          {isOpen && !done && (
+                            <form
+                              onSubmit={(e) =>
+                                void handleSubmitReview(e, ord, item.productId, item.variantId)
+                              }
+                              className="border-t border-b border-gold py-4 space-y-3"
+                            >
+                              <label className="block space-y-1 text-[13px]">
+                                <span className="text-muted">{tRev('ratingLabel')}</span>
+                                <select
+                                  value={reviewRating}
+                                  onChange={(e) => setReviewRating(Number(e.target.value))}
+                                  className="maat-input bg-ivory text-ink max-w-[160px]"
+                                >
+                                  {[5, 4, 3, 2, 1].map((n) => (
+                                    <option key={n} value={n}>
+                                      {formatNumber(n, locale)} / {formatNumber(5, locale)}
+                                    </option>
+                                  ))}
+                                </select>
+                              </label>
+                              <label className="block space-y-1 text-[13px]">
+                                <span className="text-muted">{tRev('commentLabel')}</span>
+                                <textarea
+                                  required
+                                  minLength={5}
+                                  maxLength={1200}
+                                  rows={3}
+                                  value={reviewComment}
+                                  onChange={(e) => setReviewComment(e.target.value)}
+                                  className="maat-input h-auto py-2"
+                                />
+                              </label>
+                              <label className="block space-y-1 text-[13px]">
+                                <span className="text-muted">{tRev('photoOptional')}</span>
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  onChange={handleReviewPhotoChange}
+                                  className="w-full py-2 text-[13px] file:me-3 file:border file:border-green file:bg-transparent file:px-3 file:py-1 file:text-green file:cursor-pointer"
+                                />
+                              </label>
+                              {reviewPhoto && (
+                                <div className="flex items-center gap-3">
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img
+                                    src={reviewPhoto}
+                                    alt={tRev('photoOptional')}
+                                    className="w-16 h-16 object-cover border border-line"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => setReviewPhoto('')}
+                                    className="text-[12px] text-muted underline cursor-pointer"
+                                  >
+                                    {tRev('removePhoto')}
+                                  </button>
+                                </div>
+                              )}
+                              {reviewError && (
+                                <p role="alert" className="text-[13px] text-ink border-s-2 border-gold ps-3">
+                                  {reviewError}
+                                </p>
+                              )}
+                              <div className="flex items-center gap-3 pt-1">
+                                <button
+                                  type="submit"
+                                  disabled={reviewBusy}
+                                  className="maat-btn-primary px-6 text-[13px] cursor-pointer disabled:opacity-50"
+                                >
+                                  {reviewBusy ? tRev('submitting') : tRev('submitReview')}
+                                </button>
+                                <span className="text-[12px] text-muted">{tRev('moderationNote')}</span>
+                              </div>
+                            </form>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             ))}
           </div>

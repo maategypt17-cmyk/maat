@@ -51,6 +51,9 @@ export default function CheckoutPage() {
     'cod' | 'card' | 'instapay' | 'wallet'
   >('cod');
   const [termsAccepted, setTermsAccepted] = useState(false);
+  const [transferRef, setTransferRef] = useState('');
+  const [transferReceipt, setTransferReceipt] = useState('');
+  const [receiptError, setReceiptError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [phoneError, setPhoneError] = useState('');
@@ -65,7 +68,13 @@ export default function CheckoutPage() {
     }
   }, []);
 
-  const codAllowed = isCodEligible(destination);
+  const subtotalEgp = cart.reduce(
+    (sum, item) => sum + item.unitPrice * item.qty,
+    0,
+  );
+  const codMaxOrderEgp = settings.codMaxOrderEgp ?? 15000;
+  const codOverLimit = codMaxOrderEgp > 0 && subtotalEgp > codMaxOrderEgp;
+  const codAllowed = isCodEligible(destination) && !codOverLimit;
   const hasInstaPay = Boolean(settings.instaPayHandle.trim());
   const hasWallet = Boolean(settings.walletNumber.trim());
 
@@ -85,28 +94,30 @@ export default function CheckoutPage() {
     cart.length > 0 &&
     (codAllowed || hasInstaPay || hasWallet || paymobConnected);
 
-  const subtotalEgp = cart.reduce(
-    (sum, item) => sum + item.unitPrice * item.qty,
-    0,
-  );
   const threshold = settings.freeShippingThresholdEgp;
   const standardCostEgp = calculateEffectiveShippingEgp(
     destination,
     'standard',
     subtotalEgp,
     threshold,
+    settings.shippingRatesEgp,
+    settings.expressSurchargeEgp,
   );
   const expressCostEgp = calculateEffectiveShippingEgp(
     destination,
     'express',
     subtotalEgp,
     threshold,
+    settings.shippingRatesEgp,
+    settings.expressSurchargeEgp,
   );
   const shippingEgp = calculateEffectiveShippingEgp(
     destination,
     shippingMethod,
     subtotalEgp,
     threshold,
+    settings.shippingRatesEgp,
+    settings.expressSurchargeEgp,
   );
   const codFeeEgp = calculateCodFeeEgp(
     destination,
@@ -133,6 +144,44 @@ export default function CheckoutPage() {
     'express',
   );
   const promisedDate = shippingMethod === 'express' ? expressDate : standardDate;
+
+  const handleReceiptChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setReceiptError('');
+    const file = e.target.files?.[0];
+    if (!file) {
+      setTransferReceipt('');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxSide = 600;
+        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        ctx.drawImage(img, 0, 0, w, h);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.65);
+        if (dataUrl.length > 72000) {
+          const smaller = canvas.toDataURL('image/jpeg', 0.42);
+          if (smaller.length > 72000) {
+            setReceiptError(t('transferReceiptTooLarge'));
+            return;
+          }
+          setTransferReceipt(smaller);
+          return;
+        }
+        setTransferReceipt(dataUrl);
+      };
+      img.src = String(reader.result ?? '');
+    };
+    reader.readAsDataURL(file);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -172,6 +221,16 @@ export default function CheckoutPage() {
           deliveryNotes: deliveryNotes.trim() || undefined,
         },
         paymentMethod: effectivePaymentMethod,
+        transferReceipt:
+          effectivePaymentMethod === 'instapay' ||
+          effectivePaymentMethod === 'wallet'
+            ? transferReceipt || undefined
+            : undefined,
+        transferRef:
+          effectivePaymentMethod === 'instapay' ||
+          effectivePaymentMethod === 'wallet'
+            ? transferRef.trim() || undefined
+            : undefined,
         customerId: auth.currentUser?.uid,
       });
 
@@ -221,6 +280,11 @@ export default function CheckoutPage() {
           {t('title')}
         </h1>
         <p className="text-[15px] text-muted max-w-[60ch]">{t('subtitle')}</p>
+        <p className="text-[13px] text-gold tabular-nums">
+          {t('cutoffPromiseNote', {
+            hour: formatNumber(settings.orderCutoffHourCairo ?? 15, locale),
+          })}
+        </p>
       </div>
 
       <form
@@ -495,11 +559,22 @@ export default function CheckoutPage() {
                   className="accent-green"
                 />
               </label>
+              {codOverLimit && isCodEligible(destination) && (
+                <p role="alert" className="text-[13px] text-ink border-s-2 border-gold ps-3">
+                  {t('codOverLimitNote', {
+                    max: formatMoney(codMaxOrderEgp, currency, locale, rates),
+                  })}
+                </p>
+              )}
               {effectivePaymentMethod === 'cod' && codAllowed && (
                 <p className="text-[13px] text-gold px-1">
                   {t('codConfirmLabel', {
                     amount: formatMoney(totalEgp, currency, locale, rates),
-                  })}
+                  })}{' '}
+                  ·{' '}
+                  <Link href="/policies" className="underline hover:text-green">
+                    {t('codRulesLink')}
+                  </Link>
                 </p>
               )}
             </div>
@@ -558,6 +633,57 @@ export default function CheckoutPage() {
                   <p className="text-[13px] text-gold px-1">
                     {t('walletNote', { number: settings.walletNumber })}
                   </p>
+                )}
+              </div>
+            )}
+
+            {(effectivePaymentMethod === 'instapay' ||
+              effectivePaymentMethod === 'wallet') && (
+              <div className="border-t border-b border-gold/60 py-4 space-y-4 text-[14px]">
+                <label className="block space-y-1.5">
+                  <span className="text-muted">{t('transferRefLabel')}</span>
+                  <input
+                    type="text"
+                    maxLength={120}
+                    value={transferRef}
+                    onChange={(e) => setTransferRef(e.target.value)}
+                    placeholder={t('transferRefPlaceholder')}
+                    className="maat-input"
+                  />
+                </label>
+                <label className="block space-y-1.5">
+                  <span className="text-muted">{t('transferReceiptLabel')}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleReceiptChange}
+                    className="w-full py-2 text-[13px] file:me-3 file:border file:border-green file:bg-transparent file:px-3 file:py-1 file:text-green file:cursor-pointer"
+                  />
+                  <span className="block text-[12px] text-muted">
+                    {t('transferReceiptHint')}
+                  </span>
+                </label>
+                {receiptError && (
+                  <p role="alert" className="text-[13px] text-ink border-s-2 border-gold ps-3">
+                    {receiptError}
+                  </p>
+                )}
+                {transferReceipt && (
+                  <div className="flex items-center gap-3">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={transferReceipt}
+                      alt={t('transferReceiptLabel')}
+                      className="w-20 h-24 object-cover border border-line"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setTransferReceipt('')}
+                      className="text-[12px] text-muted underline cursor-pointer"
+                    >
+                      {t('transferReceiptRemove')}
+                    </button>
+                  </div>
                 )}
               </div>
             )}

@@ -24,6 +24,7 @@ import {
   adminListDemands,
   adminListOrders,
   adminListPurchaseOutcomes,
+  adminListReviews,
   adminListRuleChanges,
   adminListSupplierRules,
   adminListSuppliers,
@@ -33,6 +34,7 @@ import {
   adminSaveSupplier,
   adminUpdateDemandStatus,
   adminUpdateOrderStatus,
+  adminUpdateReviewStatus,
   rankDemandRequests,
 } from '@/lib/store-service';
 import { formatMoney, formatUsd } from '@/lib/currency';
@@ -60,11 +62,13 @@ import type {
   StoreSettings,
   Supplier,
   SupplierRule,
+  VerifiedReview,
 } from '@/types/maat';
 
 type AdminTab =
   | 'products'
   | 'orders'
+  | 'reviews'
   | 'demands'
   | 'agent'
   | 'learning'
@@ -102,6 +106,7 @@ export default function AdminPage() {
   const [tab, setTab] = useState<AdminTab>('products');
   const [products, setProducts] = useState<Product[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
+  const [reviews, setReviews] = useState<VerifiedReview[]>([]);
   const [demands, setDemands] = useState<DemandRequest[]>([]);
   const [guardrails, setGuardrails] = useState<GuardrailsSettings | null>(null);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
@@ -249,10 +254,11 @@ export default function AdminPage() {
     if (!isAuthorizedAdmin) return;
     setLoadingData(true);
     try {
-      const [prods, ords, dems, gr, sups, sp, outs, rules, changes, stg] =
+      const [prods, ords, revs, dems, gr, sups, sp, outs, rules, changes, stg] =
         await Promise.all([
           adminListAllProducts(),
           adminListOrders(),
+          adminListReviews(),
           adminListDemands(),
           adminGetGuardrails(),
           adminListSuppliers(),
@@ -264,6 +270,7 @@ export default function AdminPage() {
         ]);
       setProducts(prods);
       setOrders(ords);
+      setReviews(revs);
       setDemands(dems);
       setGuardrails(gr);
       setCapInput(String(gr.dailyCapUsd));
@@ -303,7 +310,10 @@ export default function AdminPage() {
   const pendingOrdersCount = useMemo(
     () =>
       orders.filter(
-        (o) => o.status === 'placed' || o.paymentStatus === 'pending',
+        (o) =>
+          o.status === 'placed' ||
+          o.paymentStatus === 'pending' ||
+          o.paymentStatus === 'awaiting_transfer_confirmation',
       ).length,
     [orders],
   );
@@ -891,6 +901,7 @@ export default function AdminPage() {
               [
                 'products',
                 'orders',
+                'reviews',
                 'demands',
                 'agent',
                 'learning',
@@ -915,13 +926,19 @@ export default function AdminPage() {
                           ? ` · ${pendingOrdersCount} pending`
                           : ''
                       })`
-                    : tKey === 'demands'
-                      ? `Demands (${demands.length})`
-                      : tKey === 'agent'
-                        ? `Buying Agent (${spends.length})`
-                        : tKey === 'learning'
-                          ? `Self-Learning (${ruleChanges.length})`
-                          : 'Settings'}
+                    : tKey === 'reviews'
+                      ? `Reviews (${reviews.length}${
+                          reviews.some((r) => r.status === 'pending')
+                            ? ` · ${reviews.filter((r) => r.status === 'pending').length} pending`
+                            : ''
+                        })`
+                      : tKey === 'demands'
+                        ? `Demands (${demands.length})`
+                        : tKey === 'agent'
+                          ? `Buying Agent (${spends.length})`
+                          : tKey === 'learning'
+                            ? `Self-Learning (${ruleChanges.length})`
+                            : 'Settings'}
               </button>
             ))}
           </nav>
@@ -1411,8 +1428,15 @@ export default function AdminPage() {
                           {p.title.en} / {p.title.ar}
                         </p>
                         <p className="text-[#5A554C] tabular-nums">
-                          {p.status} · {formatMoney(p.priceEgp, 'EGP', 'en')} ·{' '}
-                          {p.deliveryMinDays}–{p.deliveryMaxDays} working days
+                          {p.status} ·{' '}
+                          {Number.isFinite(p.priceEgp) && p.priceEgp > 0 ? (
+                            formatMoney(p.priceEgp, 'EGP', 'en')
+                          ) : (
+                            <span className="text-[#8B2E2E] font-semibold">
+                              MISSING PRICE (hidden from storefront)
+                            </span>
+                          )}{' '}
+                          · {p.deliveryMinDays}–{p.deliveryMaxDays} working days
                         </p>
                       </div>
                       <div className="flex items-center gap-3">
@@ -1497,6 +1521,26 @@ export default function AdminPage() {
                   {selectedOrder.customer.city},{' '}
                   {selectedOrder.customer.governorate}
                 </p>
+                {(selectedOrder.transferRef || selectedOrder.transferReceipt) && (
+                  <div className="border-t border-b border-[#785A32]/40 py-3 space-y-2">
+                    <p className="text-[12px] text-[#785A32] uppercase tracking-[0.06em]">
+                      Transfer proof submitted
+                    </p>
+                    {selectedOrder.transferRef && (
+                      <p className="text-[#171614] tabular-nums">
+                        Ref: {selectedOrder.transferRef}
+                      </p>
+                    )}
+                    {selectedOrder.transferReceipt && (
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img
+                        src={selectedOrder.transferReceipt}
+                        alt="Transfer receipt"
+                        className="w-36 h-auto border border-[rgba(23,22,20,0.22)]"
+                      />
+                    )}
+                  </div>
+                )}
                 <label className="block space-y-1">
                   <span className="text-[#5A554C]">Order status</span>
                   <select
@@ -1521,6 +1565,9 @@ export default function AdminPage() {
                     className="w-full h-10 px-3 bg-transparent border border-[rgba(23,22,20,0.22)]"
                   >
                     <option value="pending">pending</option>
+                    <option value="awaiting_transfer_confirmation">
+                      awaiting_transfer_confirmation
+                    </option>
                     <option value="paid">paid</option>
                     <option value="failed">failed</option>
                   </select>
@@ -1566,6 +1613,87 @@ export default function AdminPage() {
                   </button>
                 </div>
               </form>
+            )}
+          </div>
+        )}
+
+        {/* REVIEWS MODERATION TAB */}
+        {tab === 'reviews' && (
+          <div className="space-y-4">
+            <h2 className="text-[17px] font-normal border-b border-[rgba(23,22,20,0.14)] pb-3 tabular-nums">
+              Customer Reviews ({reviews.length} · Pending:{' '}
+              {reviews.filter((r) => r.status === 'pending').length})
+            </h2>
+            {reviews.length === 0 ? (
+              <p className="text-[14px] text-[#5A554C]">
+                No verified reviews submitted yet. Only delivered orders can submit a review.
+              </p>
+            ) : (
+              <div className="divide-y divide-[rgba(23,22,20,0.14)] border-b border-[rgba(23,22,20,0.14)]">
+                {reviews.map((rev) => (
+                  <div
+                    key={rev.id}
+                    className="py-4 flex flex-col sm:flex-row sm:items-start justify-between gap-4 text-[13px]"
+                  >
+                    <div className="space-y-1.5 max-w-2xl">
+                      <p className="text-[14px] font-semibold">
+                        {rev.authorName} · {rev.rating}/5 ·{' '}
+                        <span className="uppercase text-[12px] text-[#785A32]">
+                          {rev.status}
+                        </span>
+                      </p>
+                      <p className="text-[#5A554C] tabular-nums">
+                        Product: {rev.productId} ({rev.variantId}) · Order: {rev.orderNumber}
+                      </p>
+                      <p className="text-[#171614] leading-relaxed">{rev.comment}</p>
+                      {rev.photoDataUrl && (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img
+                          src={rev.photoDataUrl}
+                          alt={rev.authorName}
+                          className="w-20 h-24 object-cover border border-[rgba(23,22,20,0.14)]"
+                        />
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        disabled={rev.status === 'approved'}
+                        onClick={() => {
+                          void adminUpdateReviewStatus(rev.id, 'approved')
+                            .then(() => {
+                              setFeedback(`Approved review ${rev.id}`);
+                              return refreshData();
+                            })
+                            .catch((err) =>
+                              setFeedback(err instanceof Error ? err.message : String(err)),
+                            );
+                        }}
+                        className="h-9 px-3 bg-[#171614] text-[#F6F2EA] cursor-pointer disabled:opacity-40"
+                      >
+                        Approve
+                      </button>
+                      <button
+                        type="button"
+                        disabled={rev.status === 'rejected'}
+                        onClick={() => {
+                          void adminUpdateReviewStatus(rev.id, 'rejected')
+                            .then(() => {
+                              setFeedback(`Rejected review ${rev.id}`);
+                              return refreshData();
+                            })
+                            .catch((err) =>
+                              setFeedback(err instanceof Error ? err.message : String(err)),
+                            );
+                        }}
+                        className="h-9 px-3 border border-[rgba(23,22,20,0.22)] cursor-pointer disabled:opacity-40"
+                      >
+                        Reject
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
             )}
           </div>
         )}
@@ -2470,6 +2598,98 @@ export default function AdminPage() {
                   className="w-full h-10 px-3 bg-transparent border border-[rgba(23,22,20,0.22)]"
                 />
               </label>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[rgba(23,22,20,0.14)]">
+              <label className="space-y-1">
+                <span className="text-[#5A554C]">COD Max Order Value (EGP)</span>
+                <input
+                  type="number"
+                  min={0}
+                  value={storeSettings.codMaxOrderEgp ?? 15000}
+                  onChange={(e) =>
+                    setStoreSettings((s) => ({
+                      ...s,
+                      codMaxOrderEgp: Number(e.target.value),
+                    }))
+                  }
+                  className="w-full h-10 px-3 bg-transparent border border-[rgba(23,22,20,0.22)] tabular-nums"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-[#5A554C]">Daily Cutoff Hour (Cairo, 0-23)</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={23}
+                  value={storeSettings.orderCutoffHourCairo ?? 15}
+                  onChange={(e) =>
+                    setStoreSettings((s) => ({
+                      ...s,
+                      orderCutoffHourCairo: Number(e.target.value),
+                    }))
+                  }
+                  className="w-full h-10 px-3 bg-transparent border border-[rgba(23,22,20,0.22)] tabular-nums"
+                />
+              </label>
+            </div>
+
+            <div className="space-y-3 pt-2 border-t border-[rgba(23,22,20,0.14)]">
+              <p className="text-[#171614] font-semibold">
+                Destination Shipping Rates (EGP)
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
+                {SHORTEST_MARKETS_FIRST.map((dest) => (
+                  <label key={`ship-${dest}`} className="space-y-1">
+                    <span className="text-[#5A554C]">{dest} Std</span>
+                    <input
+                      type="number"
+                      min={0}
+                      value={
+                        storeSettings.shippingRatesEgp?.[dest] ??
+                        DEFAULT_STORE_SETTINGS.shippingRatesEgp![dest]
+                      }
+                      onChange={(e) =>
+                        setStoreSettings((s) => ({
+                          ...s,
+                          shippingRatesEgp: {
+                            ...DEFAULT_STORE_SETTINGS.shippingRatesEgp!,
+                            ...(s.shippingRatesEgp ?? {}),
+                            [dest]: Number(e.target.value),
+                          },
+                        }))
+                      }
+                      className="w-full h-10 px-2 bg-transparent border border-[rgba(23,22,20,0.22)] tabular-nums"
+                    />
+                  </label>
+                ))}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
+                {SHORTEST_MARKETS_FIRST.map((dest) => (
+                  <label key={`exp-${dest}`} className="space-y-1">
+                    <span className="text-[#5A554C]">{dest} Express +</span>
+                    <input
+                      type="number"
+                      min={0}
+                      value={
+                        storeSettings.expressSurchargeEgp?.[dest] ??
+                        DEFAULT_STORE_SETTINGS.expressSurchargeEgp![dest]
+                      }
+                      onChange={(e) =>
+                        setStoreSettings((s) => ({
+                          ...s,
+                          expressSurchargeEgp: {
+                            ...DEFAULT_STORE_SETTINGS.expressSurchargeEgp!,
+                            ...(s.expressSurchargeEgp ?? {}),
+                            [dest]: Number(e.target.value),
+                          },
+                        }))
+                      }
+                      className="w-full h-10 px-2 bg-transparent border border-[rgba(23,22,20,0.22)] tabular-nums"
+                    />
+                  </label>
+                ))}
+              </div>
             </div>
 
             <button

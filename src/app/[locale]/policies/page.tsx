@@ -79,8 +79,18 @@ export default function PoliciesPage() {
             </thead>
             <tbody className="divide-y divide-line">
               {SHORTEST_MARKETS_FIRST.map((dest) => {
-                const standardFee = calculateShippingEgp(dest, 'standard');
-                const expressFee = calculateShippingEgp(dest, 'express');
+                const standardFee = calculateShippingEgp(
+                  dest,
+                  'standard',
+                  settings.shippingRatesEgp,
+                  settings.expressSurchargeEgp,
+                );
+                const expressFee = calculateShippingEgp(
+                  dest,
+                  'express',
+                  settings.shippingRatesEgp,
+                  settings.expressSurchargeEgp,
+                );
                 const win = calculateDeliveryWindowDays(3, 6, dest, 'standard');
                 return (
                   <tr key={dest}>
@@ -100,6 +110,30 @@ export default function PoliciesPage() {
             </tbody>
           </table>
         </div>
+      </section>
+
+      <section className="border-t border-gold/60 pt-10 space-y-4">
+        <h2 className="font-display text-[28px] font-normal text-green">
+          {t('codRulesTitle')}
+        </h2>
+        <ul className="space-y-2.5 text-[15px] leading-[1.9] text-ink list-disc ps-5 max-w-[65ch]">
+          <li suppressHydrationWarning>
+            {t('codRuleFee', {
+              fee: formatMoney(settings.codFeeEgp, currency, locale, rates),
+            })}
+          </li>
+          <li suppressHydrationWarning>
+            {t('codRuleCap', {
+              max: formatMoney(
+                settings.codMaxOrderEgp ?? 15000,
+                currency,
+                locale,
+                rates,
+              ),
+            })}
+          </li>
+          <li>{t('codRuleRefused')}</li>
+        </ul>
       </section>
     </div>
   );

@@ -1,27 +1,35 @@
 import firebaseConfig from '../../firebase-applet-config.json';
 import { fromFirestoreValue } from './server-firebase';
 import { mergeWithFirstEdition } from './first-edition';
-import type { LocalizedText, Product, StoreSettings } from '@/types/maat';
+import { DEFAULT_STORE_SETTINGS } from './store-settings';
+import type {
+  DestinationCountry,
+  LocalizedText,
+  Product,
+  StoreSettings,
+} from '@/types/maat';
+
+export { DEFAULT_STORE_SETTINGS };
 
 const FIRESTORE_DOCUMENTS_BASE = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/${firebaseConfig.firestoreDatabaseId}/documents`;
 
-export const DEFAULT_STORE_SETTINGS: StoreSettings = {
-  supportEmail: '',
-  whatsappNumber: '',
-  phone: '',
-  addressAr: 'القاهرة، جمهورية مصر العربية',
-  addressEn: 'Cairo, Egypt',
-  workingHoursAr: 'الأحد – الخميس، 10 صباحاً – 6 مساءً',
-  workingHoursEn: 'Sun–Thu, 10:00–18:00 Cairo Time',
-  legalNameAr: 'دار ماعت للتجارة — القاهرة',
-  legalNameEn: 'MAAT Trading House — Cairo',
-  commercialRegister: '',
-  taxId: '',
-  freeShippingThresholdEgp: 3500,
-  codFeeEgp: 35,
-  instaPayHandle: '',
-  walletNumber: '',
-};
+function normalizeDestRates(
+  raw: unknown,
+  fallback: Record<DestinationCountry, number>,
+): Record<DestinationCountry, number> {
+  const rec = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  const pick = (k: DestinationCountry) =>
+    typeof rec[k] === 'number' && Number.isFinite(rec[k] as number) && (rec[k] as number) >= 0
+      ? (rec[k] as number)
+      : fallback[k];
+  return {
+    EG_CAIRO: pick('EG_CAIRO'),
+    EG_OTHER: pick('EG_OTHER'),
+    AE: pick('AE'),
+    SA: pick('SA'),
+    INTL: pick('INTL'),
+  };
+}
 
 function toLocalized(val: unknown): LocalizedText {
   if (val && typeof val === 'object') {
@@ -119,7 +127,9 @@ export async function listServerLiveProducts(): Promise<Product[]> {
       }
       products.push(mapPlainProduct(id, plain));
     }
-    return mergeWithFirstEdition(products);
+    return mergeWithFirstEdition(
+      products.filter((p) => Number.isFinite(p.priceEgp) && p.priceEgp > 0),
+    );
   } catch {
     return mergeWithFirstEdition([]);
   }
@@ -176,6 +186,7 @@ export async function getServerLiveProductBySlug(
       plain[k] = fromFirestoreValue(v);
     }
     const mapped = mapPlainProduct(id, plain);
+    if (!Number.isFinite(mapped.priceEgp) || mapped.priceEgp <= 0) return null;
     const [enriched] = mergeWithFirstEdition([mapped]);
     return enriched ?? mapped;
   } catch {
@@ -218,6 +229,24 @@ export async function getServerStoreSettings(): Promise<StoreSettings> {
         typeof plain.codFeeEgp === 'number'
           ? plain.codFeeEgp
           : DEFAULT_STORE_SETTINGS.codFeeEgp,
+      codMaxOrderEgp:
+        typeof plain.codMaxOrderEgp === 'number' && plain.codMaxOrderEgp >= 0
+          ? plain.codMaxOrderEgp
+          : DEFAULT_STORE_SETTINGS.codMaxOrderEgp,
+      orderCutoffHourCairo:
+        typeof plain.orderCutoffHourCairo === 'number' &&
+        plain.orderCutoffHourCairo >= 0 &&
+        plain.orderCutoffHourCairo <= 23
+          ? plain.orderCutoffHourCairo
+          : DEFAULT_STORE_SETTINGS.orderCutoffHourCairo,
+      shippingRatesEgp: normalizeDestRates(
+        plain.shippingRatesEgp,
+        DEFAULT_STORE_SETTINGS.shippingRatesEgp!,
+      ),
+      expressSurchargeEgp: normalizeDestRates(
+        plain.expressSurchargeEgp,
+        DEFAULT_STORE_SETTINGS.expressSurchargeEgp!,
+      ),
       instaPayHandle: String(plain.instaPayHandle ?? DEFAULT_STORE_SETTINGS.instaPayHandle),
       walletNumber: String(plain.walletNumber ?? DEFAULT_STORE_SETTINGS.walletNumber),
     };

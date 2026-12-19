@@ -47,6 +47,22 @@ export interface ProductReview {
   textEn: string;
 }
 
+export interface VerifiedReview {
+  id: string;
+  orderId: string;
+  orderNumber: string;
+  productId: string;
+  variantId: string;
+  customerId: string;
+  authorName: string;
+  rating: number;
+  comment: string;
+  photoDataUrl?: string;
+  verifiedPurchase: true;
+  status: 'pending' | 'approved' | 'rejected';
+  createdAt: string;
+}
+
 export interface Product {
   id: string;
   slug: string;
@@ -96,6 +112,10 @@ export interface StoreSettings {
   taxId: string;
   freeShippingThresholdEgp: number;
   codFeeEgp: number;
+  codMaxOrderEgp?: number;
+  orderCutoffHourCairo?: number;
+  shippingRatesEgp?: Record<DestinationCountry, number>;
+  expressSurchargeEgp?: Record<DestinationCountry, number>;
   instaPayHandle: string;
   walletNumber: string;
 }
@@ -158,6 +178,8 @@ export interface Order {
   total: number;
   paymentMethod: 'cod' | 'card' | 'instapay' | 'wallet';
   paymentStatus: string;
+  transferReceipt?: string;
+  transferRef?: string;
   customer: OrderCustomer;
   promisedDeliveryDate: string;
   status: OrderStatus;

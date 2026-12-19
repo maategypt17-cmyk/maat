@@ -36,6 +36,10 @@
         "taxId": { "type": "string", "maxLength": 80 },
         "freeShippingThresholdEgp": { "type": "number" },
         "codFeeEgp": { "type": "number" },
+        "codMaxOrderEgp": { "type": "number" },
+        "orderCutoffHourCairo": { "type": "number" },
+        "shippingRatesEgp": { "type": "object" },
+        "expressSurchargeEgp": { "type": "object" },
         "instaPayHandle": { "type": "string", "maxLength": 120 },
         "walletNumber": { "type": "string", "maxLength": 40 }
       },
@@ -123,6 +127,8 @@
         "total": { "type": "number" },
         "paymentMethod": { "type": "string", "enum": ["cod", "card", "instapay", "wallet"] },
         "paymentStatus": { "type": "string", "maxLength": 40 },
+        "transferReceipt": { "type": "string", "maxLength": 80000 },
+        "transferRef": { "type": "string", "maxLength": 120 },
         "customer": { "type": "object" },
         "promisedDeliveryDate": { "type": "string", "format": "date-time" },
         "status": { "type": "string", "enum": ["placed", "sourcing", "ordered", "shipped", "delivered", "rto", "cancelled", "refunded", "disputed"] },
@@ -200,6 +206,26 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["email", "locale", "createdAt"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Purchase-verified customer review created from delivered orders and moderated by admin.",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "maxLength": 128 },
+        "orderNumber": { "type": "string", "maxLength": 40 },
+        "productId": { "type": "string", "maxLength": 128 },
+        "variantId": { "type": "string", "maxLength": 128 },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "authorName": { "type": "string", "maxLength": 80 },
+        "rating": { "type": "number" },
+        "comment": { "type": "string", "maxLength": 1200 },
+        "photoDataUrl": { "type": "string", "maxLength": 80000 },
+        "verifiedPurchase": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderId", "orderNumber", "productId", "variantId", "customerId", "authorName", "rating", "comment", "verifiedPurchase", "status", "createdAt"]
     },
     "SupplierOrder": {
       "title": "SupplierOrder",
@@ -308,10 +334,6 @@
       "description": "Order lifecycle events subcollection."
     },
     "/order_tracking/{lookupId}": {
-      "schema": { "$ref": "#/entities/OrderTrackingProjection" },
-      "description": "Token-keyed tracking projections readable directly by {orderNumber}_{trackingToken}."
-    },
-    "/order_tracking/{lookupId}": {
       "schema": { "$ref": "#/entities/OrderTracking" },
       "description": "Single-doc order tracking projection keyed by {orderNumber}_{trackingToken}."
     },
@@ -322,6 +344,10 @@
     "/newsletter/{subId}": {
       "schema": { "$ref": "#/entities/NewsletterSubscription" },
       "description": "Private editorial release subscriptions."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/Review" },
+      "description": "Purchase-verified customer reviews moderated by admin."
     },
     "/supplier_orders/{supplierOrderId}": {
       "schema": { "$ref": "#/entities/SupplierOrder" },

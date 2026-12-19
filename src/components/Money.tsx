@@ -10,13 +10,9 @@ export function Money({
   amountEgp: number;
   className?: string;
 }) {
-  const { currency, currencyReady, rates, locale } = useStore();
-  if (!currencyReady) {
-    return (
-      <span className={className} aria-hidden="true" suppressHydrationWarning>
-        —
-      </span>
-    );
+  const { currency, rates, locale } = useStore();
+  if (!Number.isFinite(amountEgp) || amountEgp <= 0) {
+    return null;
   }
   return (
     <span className={className} suppressHydrationWarning>

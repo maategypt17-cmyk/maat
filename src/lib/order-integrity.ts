@@ -89,6 +89,8 @@ export function computeAuthoritativeOrderAmounts(params: {
   paymentMethod: Order['paymentMethod'];
   freeShippingThresholdEgp: number;
   codFeeOverrideEgp: number;
+  shippingRatesEgp?: Partial<Record<DestinationCountry, number>>;
+  expressSurchargeEgp?: Partial<Record<DestinationCountry, number>>;
 }): AuthoritativeOrderAmounts {
   const {
     items,
@@ -97,6 +99,8 @@ export function computeAuthoritativeOrderAmounts(params: {
     paymentMethod,
     freeShippingThresholdEgp,
     codFeeOverrideEgp,
+    shippingRatesEgp,
+    expressSurchargeEgp,
   } = params;
 
   if (items.length === 0) {
@@ -138,6 +142,8 @@ export function computeAuthoritativeOrderAmounts(params: {
     shippingMethod,
     subtotal,
     freeShippingThresholdEgp,
+    shippingRatesEgp,
+    expressSurchargeEgp,
   );
   const codFee = calculateCodFeeEgp(
     destinationCountry,
